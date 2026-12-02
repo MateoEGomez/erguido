@@ -2,7 +2,7 @@ import { alCambiarUsuario, leerPreferencias, guardarPreferencias } from "./datos
 
 const STORAGE = "erguido_preferencias";
 const STORAGE_VIEJOS = { distanciaMinima: "erguido_distancia_minima", tipoPausa: "erguido_tipo_pausa" };
-const CAMPOS = ["sensibilidad", "demora", "intervaloPausa", "tipoPausa", "distanciaMinima", "sonido", "notificaciones", "avisosSentado", "flotanteAuto", "proveedorIA"];
+const CAMPOS = ["sensibilidad", "demora", "intervaloPausa", "tipoPausa", "distanciaMinima", "sonido", "notificaciones", "avisosSentado", "proveedorIA"];
 const AVISAR_CAMBIO = ["distanciaMinima", "proveedorIA"];
 const DEMORA_GUARDADO = 800;
 
