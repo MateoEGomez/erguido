@@ -77,38 +77,85 @@ function ajustes() {
   };
 }
 
+async function crearDetector(Clase, archivos, modelo, opciones) {
+  try {
+    return await Clase.createFromOptions(archivos, {
+      baseOptions: { modelAssetPath: modelo, delegate: "GPU" },
+      ...opciones
+    });
+  } catch (error) {
+    console.warn("Falló la GPU, se usa la CPU", error);
+    return await Clase.createFromOptions(archivos, {
+      baseOptions: { modelAssetPath: modelo, delegate: "CPU" },
+      ...opciones
+    });
+  }
+}
+
+async function cargarModelos() {
+  const archivos = await FilesetResolver.forVisionTasks(WASM);
+  estado.detector = await crearDetector(PoseLandmarker, archivos, MODELO_POSE, { runningMode: "VIDEO", numPoses: 1 });
+  estado.dibujante = new DrawingUtils(ctx);
+  try {
+    estado.detectorCara = await crearDetector(FaceLandmarker, archivos, MODELO_CARA, { runningMode: "VIDEO", numFaces: 1 });
+  } catch (error) {
+    console.warn("No se pudo cargar el modelo de cara, se usa la estimación por pose", error);
+  }
+}
+
+async function pedirCamara() {
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    const error = new Error("Contexto inseguro");
+    error.name = "InsecureContext";
+    throw error;
+  }
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" },
+      audio: false
+    });
+  } catch (error) {
+    if (error.name === "OverconstrainedError") {
+      return await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }
+    throw error;
+  }
+}
+
+const MENSAJES_ERROR = {
+  NotAllowedError: "No diste permiso para usar la cámara. Tocá el ícono de la cámara en la barra de direcciones, elegí \"Permitir\" y probá de nuevo.",
+  SecurityError: "El navegador bloqueó la cámara. Revisá los permisos del sitio y probá de nuevo.",
+  NotReadableError: "La cámara está siendo usada por otra app (Zoom, Teams, Meet, OBS u otra pestaña). Cerrala y probá de nuevo.",
+  AbortError: "La cámara está siendo usada por otra app (Zoom, Teams, Meet, OBS u otra pestaña). Cerrala y probá de nuevo.",
+  NotFoundError: "No se encontró ninguna cámara. Conectá una y probá de nuevo.",
+  InsecureContext: "La cámara solo funciona en https o en localhost. Abrí la app desde erguido.vercel.app.",
+  Modelos: "No se pudieron descargar los modelos de detección. Revisá la conexión a internet y probá de nuevo."
+};
+
 async function activarCamara() {
   const boton = el("btnCamara");
   boton.disabled = true;
-  el("cartel").textContent = "Cargando modelo de detección...";
+  el("cartel").textContent = "Pidiendo permiso para la cámara...";
 
   try {
-    if (!estado.detector) {
-      const archivos = await FilesetResolver.forVisionTasks(WASM);
-      estado.detector = await PoseLandmarker.createFromOptions(archivos, {
-        baseOptions: { modelAssetPath: MODELO_POSE, delegate: "GPU" },
-        runningMode: "VIDEO",
-        numPoses: 1
-      });
-      estado.dibujante = new DrawingUtils(ctx);
-      try {
-        estado.detectorCara = await FaceLandmarker.createFromOptions(archivos, {
-          baseOptions: { modelAssetPath: MODELO_CARA, delegate: "GPU" },
-          runningMode: "VIDEO",
-          numFaces: 1
-        });
-      } catch (error) {
-        console.warn("No se pudo cargar el modelo de cara, se usa la estimación por pose", error);
-      }
+    const stream = await pedirCamara();
+    video.srcObject = stream;
+    await video.play();
+    if (!video.videoWidth) {
+      await new Promise(resolver => video.addEventListener("loadeddata", resolver, { once: true }));
     }
 
-    el("cartel").textContent = "Pidiendo permiso para la cámara...";
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: 640, height: 480, facingMode: "user" },
-      audio: false
-    });
-    video.srcObject = stream;
-    await new Promise(resolver => video.onloadeddata = resolver);
+    if (!estado.detector) {
+      el("cartel").textContent = "Cargando modelos de detección (puede tardar unos segundos)...";
+      try {
+        await cargarModelos();
+      } catch (error) {
+        stream.getTracks().forEach(pista => pista.stop());
+        video.srcObject = null;
+        error.name = "Modelos";
+        throw error;
+      }
+    }
 
     lienzo.width = video.videoWidth;
     lienzo.height = video.videoHeight;
@@ -124,9 +171,9 @@ async function activarCamara() {
   } catch (error) {
     console.error(error);
     boton.disabled = false;
-    el("cartel").textContent = error.name === "NotAllowedError"
-      ? "No diste permiso para usar la cámara. Habilitalo en el navegador y probá de nuevo."
-      : "No se pudo iniciar la detección. Revisá la conexión y la cámara.";
+    el("cartel").classList.remove("oculto");
+    el("cartel").textContent = MENSAJES_ERROR[error.name]
+      || `No se pudo iniciar la cámara (${error.name || "error desconocido"}). Recargá la página y probá de nuevo.`;
   }
 }
 
@@ -139,10 +186,20 @@ function bucle(generacion = estado.generacion) {
     estado.ultimoTiempoVideo = video.currentTime;
     estado.cuadro++;
     if (estado.detectorCara && estado.cuadro % CADA_CUADROS_CARA === 0) {
-      medirCara();
+      try {
+        medirCara();
+      } catch (error) {
+        console.warn("Falló el modelo de cara, se desactiva", error);
+        estado.detectorCara = null;
+        estado.distanciaCara = null;
+        estado.iris = null;
+      }
     }
-    const resultado = estado.detector.detectForVideo(video, performance.now());
-    procesar(resultado);
+    try {
+      procesar(estado.detector.detectForVideo(video, performance.now()));
+    } catch (error) {
+      console.error("Error en la detección de un cuadro", error);
+    }
   }
 
   const ahora = performance.now();
