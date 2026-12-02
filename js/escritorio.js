@@ -1,4 +1,5 @@
 import { analizarEscritorio } from "./coach.js";
+import { guardarEscritorio } from "./progreso.js";
 
 const LADO_MAXIMO = 1280;
 
@@ -112,7 +113,11 @@ boton.addEventListener("click", async () => {
   boton.disabled = true;
   mensaje("Analizando tu escritorio...");
   try {
-    mostrarResultado(await analizarEscritorio(imagen, mensaje));
+    const datos = await analizarEscritorio(imagen, mensaje);
+    mostrarResultado(datos);
+    if (datos.esValida) {
+      guardarEscritorio(datos.puntaje, datos.resumen);
+    }
   } catch (error) {
     mensaje(error.message);
   } finally {

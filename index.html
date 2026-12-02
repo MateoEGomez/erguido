@@ -54,6 +54,35 @@
         <img id="vistaEscritorio" class="vista-escritorio oculto" alt="Foto del escritorio">
         <div id="resultadoEscritorio" class="resultado-escritorio"></div>
       </div>
+
+      <div class="tarjeta progreso">
+        <span class="etiqueta">Mi progreso</span>
+        <p id="progresoSinConfigurar" class="ayuda oculto">El historial todavía no está conectado a la base de datos.</p>
+
+        <div id="progresoLogin" class="oculto">
+          <p class="ayuda">Entrá con tu email para guardar tus sesiones y ver cómo mejora tu postura día a día. Te mandamos un link, sin contraseña.</p>
+          <div class="fila-clave">
+            <input type="email" id="progresoEmail" placeholder="tu@email.com" autocomplete="email">
+            <button id="btnEnviarLink" class="btn primario chico">Enviarme el link</button>
+          </div>
+          <p id="progresoMensaje" class="estado-ia oculto"></p>
+        </div>
+
+        <div id="progresoDatos" class="oculto">
+          <div class="progreso-usuario">
+            <span>Conectado como <strong id="progresoUsuario"></strong></span>
+            <button id="btnCerrarSesion" class="btn chico">Salir</button>
+          </div>
+          <div class="metricas">
+            <div><strong id="progresoPromedio">–</strong><small>Postura correcta (7 días)</small></div>
+            <div><strong id="progresoSesiones">0</strong><small>Sesiones esta semana</small></div>
+            <div><strong id="progresoTiempo">0 min</strong><small>Tiempo esta semana</small></div>
+          </div>
+          <p id="progresoResumen" class="progreso-resumen"></p>
+          <canvas id="graficoProgreso" class="grafico-progreso"></canvas>
+          <p class="ayuda">Postura correcta por día, últimos 14 días. <span id="progresoGuardado"></span></p>
+        </div>
+      </div>
     </section>
 
     <aside class="panel">

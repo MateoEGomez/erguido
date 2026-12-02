@@ -7,6 +7,7 @@ import {
 import { PROBLEMAS, calcularMetricas, estimarDistancia, estimarDistanciaCara, suavizar, promediar, evaluar } from "./postura.js";
 import { pedirAnalisis, proveedorActual, datosProveedor, PROVEEDORES } from "./coach.js";
 import "./panelIA.js";
+import { guardarSesion } from "./progreso.js";
 import { soportaFlotante, abrirFlotante } from "./flotante.js";
 import "./escritorio.js";
 
@@ -499,6 +500,10 @@ function terminarCalibracion() {
     return;
   }
   estado.base = promediar(estado.muestras);
+  if (!estado.idSesion) {
+    estado.idSesion = crypto.randomUUID();
+    estado.inicioSesion = new Date().toISOString();
+  }
   estado.metricas = { ...estado.base };
   el("btnCalibrar").textContent = "Recalibrar";
   if (muyCerca(estado.base.distanciaCm)) {
@@ -547,6 +552,10 @@ function tic() {
 
   actualizarPanel();
   dibujarHistorial();
+
+  if (estado.presente && estado.segundosActivos % 30 === 0) {
+    guardarSesion(datosSesion());
+  }
 
   if (estado.segundosDesdePausa >= ajustes().intervaloPausa && el("modalPausa").classList.contains("oculto")) {
     abrirPausa();
@@ -644,6 +653,23 @@ function cerrarPausa() {
   estado.segundosDesdePausa = 0;
 }
 
+function datosSesion() {
+  const problemas = {};
+  for (const clave in estado.segundosPorProblema) {
+    problemas[clave] = estado.segundosPorProblema[clave];
+  }
+  return {
+    id: estado.idSesion,
+    iniciada_en: estado.inicioSesion,
+    segundos_activos: estado.segundosActivos,
+    segundos_bien: estado.segundosBien,
+    alertas: estado.alertas,
+    pausas: estado.pausasHechas,
+    distancia_promedio_cm: estado.segundosActivos ? Math.round(estado.sumaDistancia / estado.segundosActivos) : null,
+    segundos_por_problema: problemas
+  };
+}
+
 function resumenSesion() {
   const minutos = segundos => Math.round((segundos / 60) * 10) / 10;
   const problemas = {};
@@ -716,6 +742,11 @@ el("btnCoach").addEventListener("click", consultarCoach);
 el("notificaciones").addEventListener("change", pedirPermisoNotificaciones);
 el("btnFlotante").addEventListener("click", alternarFlotante);
 window.addEventListener("resize", dibujarHistorial);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && estado.idSesion) {
+    guardarSesion(datosSesion());
+  }
+});
 
 if (!soportaFlotante()) {
   el("btnFlotante").title = "La ventana flotante está disponible en Chrome y Edge de escritorio";

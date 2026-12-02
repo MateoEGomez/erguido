@@ -491,6 +491,48 @@ input[type="password"] {
   gap: 4px;
 }
 
+.progreso {
+  margin-top: 14px;
+}
+
+.progreso > div {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.progreso-usuario {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+
+.progreso-resumen {
+  font-size: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--verde-claro);
+}
+
+.grafico-progreso {
+  width: 100%;
+  height: 140px;
+  display: block;
+}
+
+input[type="email"] {
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 14px;
+  background: #fff;
+  flex: 1;
+  min-width: 0;
+}
+
 .modal {
   position: fixed;
   inset: 0;
