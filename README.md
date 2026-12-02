@@ -9,6 +9,7 @@ App web que usa la cámara para detectar malas posturas frente a la computadora 
 - Avisa solo si la mala postura se sostiene (3, 8 o 20 segundos) con alerta visual, sonido y notificación del sistema.
 - Muestra puntaje de sesión, tiempo por problema y línea de tiempo de los últimos 10 minutos.
 - Propone pausas activas guiadas con temporizador.
+- Ventana flotante (Chrome y Edge de escritorio): una mini ventana siempre visible con la cámara, el estado y las alertas mientras trabajás en otras apps.
 - Coach IA (Gemini): analiza las estadísticas de la sesión y arma una rutina personalizada.
 
 ## Privacidad

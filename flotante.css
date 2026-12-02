@@ -1,0 +1,88 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: #18211c;
+  color: #1d2b24;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.flot {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.flot-video {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #18211c;
+  overflow: hidden;
+}
+
+.flot-video video,
+.flot-video canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+.flot-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-top: 4px solid #dde5e0;
+  background: #eef1ef;
+}
+
+.flot-titulo {
+  font-size: 17px;
+}
+
+.flot-detalle {
+  font-size: 13px;
+  color: #5f6f67;
+  min-height: 1.3em;
+}
+
+.flot-datos {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: #5f6f67;
+  margin-top: 4px;
+}
+
+.flot.verde .flot-info { background: #e3f4ec; border-color: #2f9e6a; }
+.flot.verde .flot-titulo { color: #2f9e6a; }
+.flot.amarillo .flot-info { background: #fbf1dc; border-color: #d99a1e; }
+.flot.amarillo .flot-titulo { color: #b07a10; }
+.flot.rojo .flot-info { background: #fbe4e2; border-color: #d6453d; }
+.flot.rojo .flot-titulo { color: #d6453d; }
+
+.flot.alerta .flot-info {
+  background: #d6453d;
+  animation: parpadeo 1.2s ease-in-out infinite;
+}
+
+.flot.alerta .flot-titulo,
+.flot.alerta .flot-detalle,
+.flot.alerta .flot-datos {
+  color: #fff;
+}
+
+@keyframes parpadeo {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.82; }
+}

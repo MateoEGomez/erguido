@@ -5,6 +5,7 @@ import {
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 import { PROBLEMAS, DISTANCIA_MINIMA, calcularMetricas, estimarDistancia, suavizar, promediar, evaluar } from "./postura.js";
 import { pedirAnalisis } from "./coach.js";
+import { soportaFlotante, abrirFlotante } from "./flotante.js";
 
 const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
 const MODELO_POSE = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
@@ -49,6 +50,9 @@ const estado = {
   pausasHechas: 0,
   sumaDistancia: 0,
   ultimoTiempoVideo: -1,
+  ultimoTic: 0,
+  generacion: 0,
+  flotante: null,
   audio: null
 };
 
@@ -93,6 +97,8 @@ async function activarCamara() {
     boton.textContent = "Cámara activa";
     el("btnCalibrar").disabled = false;
     el("btnPausar").disabled = false;
+    el("btnFlotante").disabled = false;
+    estado.ultimoTic = performance.now();
     mostrarEstado("gris", "Sin calibrar", "Sentate derecho, mirá la pantalla y tocá \"Calibrar postura\".");
     bucle();
   } catch (error) {
@@ -104,19 +110,32 @@ async function activarCamara() {
   }
 }
 
-function bucle() {
-  if (!estado.camaraActiva) {
+function bucle(generacion = estado.generacion) {
+  if (!estado.camaraActiva || generacion !== estado.generacion) {
     return;
   }
+  const seguir = () => bucle(generacion);
   if (!estado.pausado && video.currentTime !== estado.ultimoTiempoVideo) {
     estado.ultimoTiempoVideo = video.currentTime;
     const resultado = estado.detector.detectForVideo(video, performance.now());
     procesar(resultado);
   }
-  if (document.hidden) {
-    setTimeout(bucle, 500);
+
+  const ahora = performance.now();
+  if (ahora - estado.ultimoTic > 5000) {
+    estado.ultimoTic = ahora - 1000;
+  }
+  while (ahora - estado.ultimoTic >= 1000) {
+    estado.ultimoTic += 1000;
+    tic();
+  }
+
+  if (estado.flotante) {
+    estado.flotante.ventana.requestAnimationFrame(seguir);
+  } else if (document.hidden) {
+    setTimeout(seguir, 500);
   } else {
-    requestAnimationFrame(bucle);
+    requestAnimationFrame(seguir);
   }
 }
 
@@ -260,6 +279,53 @@ function mostrarEstado(color, titulo, detalle) {
   tarjeta.className = `tarjeta estado ${color}`;
   el("estadoTexto").textContent = titulo;
   el("estadoDetalle").textContent = detalle;
+  actualizarFlotante();
+}
+
+function actualizarFlotante() {
+  if (!estado.flotante) {
+    return;
+  }
+  const alerta = !el("alerta").classList.contains("oculto");
+  const enPausaActiva = !el("modalPausa").classList.contains("oculto");
+  const color = ["verde", "amarillo", "rojo"].find(c => el("estado").classList.contains(c)) || "gris";
+  const distancia = el("distancia").textContent.match(/~\d+ cm/);
+
+  estado.flotante.actualizar({
+    color: enPausaActiva ? "verde" : color,
+    alerta: alerta && !enPausaActiva,
+    titulo: enPausaActiva ? "Pausa activa" : el("estadoTexto").textContent,
+    detalle: enPausaActiva
+      ? "Volvé a Erguido para hacer los ejercicios"
+      : alerta ? el("alerta").textContent : el("estadoDetalle").textContent,
+    puntaje: estado.segundosActivos ? `Postura ${el("puntaje").textContent} · ${el("tiempo").textContent}` : "Sesión sin iniciar",
+    distancia: distancia ? distancia[0] : ""
+  });
+}
+
+async function alternarFlotante() {
+  if (estado.flotante) {
+    estado.flotante.cerrar();
+    return;
+  }
+  try {
+    estado.flotante = await abrirFlotante([video, lienzo], cerrarFlotante);
+    el("btnFlotante").textContent = "Cerrar flotante";
+    el("cartel").textContent = "La cámara está en la ventana flotante";
+    el("cartel").classList.remove("oculto");
+    actualizarFlotante();
+  } catch (error) {
+    console.error(error);
+    estado.flotante = null;
+  }
+}
+
+function cerrarFlotante() {
+  estado.flotante = null;
+  el("btnFlotante").textContent = "Ventana flotante";
+  el("cartel").classList.add("oculto");
+  estado.generacion++;
+  bucle();
 }
 
 function calibrar() {
@@ -517,5 +583,10 @@ el("btnSaltar").addEventListener("click", cerrarPausa);
 el("btnCoach").addEventListener("click", consultarCoach);
 el("btnGuardarClave").addEventListener("click", guardarClave);
 el("notificaciones").addEventListener("change", pedirPermisoNotificaciones);
+el("btnFlotante").addEventListener("click", alternarFlotante);
 window.addEventListener("resize", dibujarHistorial);
-setInterval(tic, 1000);
+
+if (!soportaFlotante()) {
+  el("btnFlotante").title = "La ventana flotante está disponible en Chrome y Edge de escritorio";
+  el("btnFlotante").classList.add("oculto");
+}
