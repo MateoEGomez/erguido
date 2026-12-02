@@ -118,7 +118,7 @@ boton.addEventListener("click", async () => {
   boton.disabled = true;
   mensaje("Analizando tu escritorio...");
   try {
-    mostrarResultado(await analizarEscritorio(clave, imagen.base64, imagen.tipo));
+    mostrarResultado(await analizarEscritorio(clave, imagen.base64, imagen.tipo, mensaje));
   } catch (error) {
     mensaje(error.message);
   } finally {

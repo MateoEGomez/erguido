@@ -1,24 +1,33 @@
 const API = "https://generativelanguage.googleapis.com/v1beta";
-const MODELO_RESPALDO = "models/gemini-flash-latest";
-const EXCLUIR = /(lite|image|tts|live|audio|embedding|exp|thinking|robotics|computer)/;
+const MODELOS_RESPALDO = ["models/gemini-flash-latest", "models/gemini-flash-lite-latest"];
+const EXCLUIR = /(image|tts|live|audio|embedding|exp|thinking|robotics|computer)/;
+const MAX_MODELOS = 3;
+const ESTADOS_SATURADO = [429, 500, 503, 504];
 
-let modeloElegido = null;
+let modelos = null;
+let modeloQueAnduvo = null;
 
 function version(nombre) {
-  const coincidencia = nombre.match(/gemini-(\d+(?:\.\d+)?)/);
+  const coincidencia = nombre.match(/gemini-(d+(?:.d+)?)/);
   return coincidencia ? parseFloat(coincidencia[1]) : 0;
 }
 
-async function elegirModelo(clave) {
-  if (modeloElegido) {
-    return modeloElegido;
+function puntaje(nombre) {
+  const lite = nombre.includes("lite") ? 1 : 0;
+  const preview = nombre.includes("preview") ? 1 : 0;
+  return lite + preview * 2;
+}
+
+async function listarModelos(clave) {
+  if (modelos) {
+    return modelos;
   }
   try {
     const respuesta = await fetch(`${API}/models?pageSize=200`, {
       headers: { "x-goog-api-key": clave }
     });
     if (!respuesta.ok) {
-      return MODELO_RESPALDO;
+      return MODELOS_RESPALDO;
     }
     const datos = await respuesta.json();
     const candidatos = (datos.models || [])
@@ -26,20 +35,24 @@ async function elegirModelo(clave) {
       .map(m => m.name)
       .filter(nombre => nombre.includes("flash") && !EXCLUIR.test(nombre));
 
-    candidatos.sort((a, b) => {
-      const previewA = a.includes("preview") ? 1 : 0;
-      const previewB = b.includes("preview") ? 1 : 0;
-      if (previewA !== previewB) {
-        return previewA - previewB;
-      }
-      return version(b) - version(a);
-    });
-
-    modeloElegido = candidatos[0] || MODELO_RESPALDO;
+    candidatos.sort((a, b) => puntaje(a) - puntaje(b) || version(b) - version(a));
+    modelos = candidatos.length ? candidatos : MODELOS_RESPALDO;
   } catch {
-    modeloElegido = MODELO_RESPALDO;
+    return MODELOS_RESPALDO;
   }
-  return modeloElegido;
+  return modelos;
+}
+
+async function modelosAProbar(clave) {
+  const lista = await listarModelos(clave);
+  const ordenada = modeloQueAnduvo && lista.includes(modeloQueAnduvo)
+    ? [modeloQueAnduvo, ...lista.filter(m => m !== modeloQueAnduvo)]
+    : lista;
+  return ordenada.slice(0, MAX_MODELOS);
+}
+
+function esperar(milisegundos) {
+  return new Promise(resolver => setTimeout(resolver, milisegundos));
 }
 
 const INSTRUCCIONES = `Sos el coach de "Erguido", una app de bienestar que detecta la postura frente a la computadora con la cámara web.
@@ -67,16 +80,20 @@ function limpiar(texto) {
     .trim();
 }
 
-async function llamarGemini(clave, cuerpo) {
-  const modelo = await elegirModelo(clave);
-  const respuesta = await fetch(`${API}/${modelo}:generateContent`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": clave
-    },
-    body: JSON.stringify(cuerpo)
-  });
+async function pedirAModelo(clave, modelo, cuerpo) {
+  let respuesta;
+  try {
+    respuesta = await fetch(`${API}/${modelo}:generateContent`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": clave
+      },
+      body: JSON.stringify(cuerpo)
+    });
+  } catch {
+    return { saturado: true, error: new Error("No se pudo conectar con el servicio de IA. Revisá tu conexión.") };
+  }
 
   if (!respuesta.ok) {
     const error = await respuesta.json().catch(() => ({}));
@@ -84,8 +101,8 @@ async function llamarGemini(clave, cuerpo) {
     if (respuesta.status === 401 || respuesta.status === 403 || /api key/i.test(mensaje)) {
       throw new Error("La API key no es válida o no tiene permisos.");
     }
-    if (respuesta.status === 429) {
-      throw new Error("Se alcanzó el límite de pedidos. Esperá un minuto y probá de nuevo.");
+    if (ESTADOS_SATURADO.includes(respuesta.status)) {
+      return { saturado: true, error: new Error("Los modelos gratuitos de Gemini están saturados en este momento. Esperá un minuto y probá de nuevo.") };
     }
     throw new Error(`El servicio de IA respondió con error ${respuesta.status}. ${mensaje}`.trim());
   }
@@ -94,17 +111,42 @@ async function llamarGemini(clave, cuerpo) {
   const partes = datos.candidates?.[0]?.content?.parts || [];
   const texto = partes.map(p => p.text || "").join("");
   if (!texto) {
-    throw new Error("La IA no devolvió respuesta. Probá de nuevo.");
+    return { saturado: true, error: new Error("La IA no devolvió respuesta. Probá de nuevo.") };
   }
-  return texto;
+  return { texto };
 }
 
-export async function pedirAnalisis(clave, resumen) {
+async function llamarGemini(clave, cuerpo, alAvisar = () => {}) {
+  const lista = await modelosAProbar(clave);
+  let ultimoError = null;
+
+  for (let i = 0; i < lista.length; i++) {
+    const modelo = lista[i];
+    for (let intento = 0; intento < 2; intento++) {
+      if (i > 0 || intento > 0) {
+        const nombre = modelo.replace("models/", "");
+        alAvisar(intento > 0
+          ? `El modelo está saturado, reintentando con ${nombre}...`
+          : `Probando con otro modelo (${nombre})...`);
+        await esperar(intento > 0 ? 2500 : 800);
+      }
+      const resultado = await pedirAModelo(clave, modelo, cuerpo);
+      if (resultado.texto) {
+        modeloQueAnduvo = modelo;
+        return resultado.texto;
+      }
+      ultimoError = resultado.error;
+    }
+  }
+  throw ultimoError;
+}
+
+export async function pedirAnalisis(clave, resumen, alAvisar) {
   const texto = await llamarGemini(clave, {
     systemInstruction: { parts: [{ text: INSTRUCCIONES }] },
     contents: [{ role: "user", parts: [{ text: armarPedido(resumen) }] }],
     generationConfig: { temperature: 0.7 }
-  });
+  }, alAvisar);
   return limpiar(texto);
 }
 
@@ -151,7 +193,7 @@ const ESQUEMA_ESCRITORIO = {
   required: ["esValida", "puntaje", "resumen", "elementos", "pasos"]
 };
 
-export async function analizarEscritorio(clave, imagenBase64, tipo) {
+export async function analizarEscritorio(clave, imagenBase64, tipo, alAvisar) {
   const texto = await llamarGemini(clave, {
     systemInstruction: { parts: [{ text: INSTRUCCIONES_ESCRITORIO }] },
     contents: [{
@@ -166,7 +208,7 @@ export async function analizarEscritorio(clave, imagenBase64, tipo) {
       responseMimeType: "application/json",
       responseSchema: ESQUEMA_ESCRITORIO
     }
-  });
+  }, alAvisar);
   try {
     return JSON.parse(texto);
   } catch {

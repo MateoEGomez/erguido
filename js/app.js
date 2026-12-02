@@ -683,7 +683,7 @@ async function consultarCoach() {
   salida.classList.add("cargando");
   salida.textContent = "El coach está analizando tu sesión...";
   try {
-    salida.textContent = await pedirAnalisis(clave, resumenSesion());
+    salida.textContent = await pedirAnalisis(clave, resumenSesion(), aviso => salida.textContent = aviso);
   } catch (error) {
     salida.textContent = error.message;
   } finally {
