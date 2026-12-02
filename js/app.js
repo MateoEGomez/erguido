@@ -118,6 +118,7 @@ const estado = {
   segundosBien: 0,
   alertas: 0,
   segundosPorProblema: {},
+  porHora: {},
   alertasPorProblema: {},
   historial: [],
   ultimaSesion: null,
@@ -749,6 +750,7 @@ function reiniciarSesion() {
     segundosBien: 0,
     alertas: 0,
     segundosPorProblema: {},
+    porHora: {},
     alertasPorProblema: {},
     historial: [],
     segundosDesdePausa: 0,
@@ -757,6 +759,19 @@ function reiniciarSesion() {
   });
   actualizarPanel();
   dibujarHistorial();
+}
+
+function sumarEnHora() {
+  const hora = new Date().getHours();
+  estado.porHora[hora] = estado.porHora[hora] || { activos: 0, bien: 0, problemas: {} };
+  const registro = estado.porHora[hora];
+  registro.activos++;
+  if (estado.problemas.length === 0) {
+    registro.bien++;
+  }
+  for (const problema of estado.problemas) {
+    registro.problemas[problema] = (registro.problemas[problema] || 0) + 1;
+  }
 }
 
 function tic() {
@@ -770,6 +785,7 @@ function tic() {
     estado.segundosActivos++;
     estado.segundosDesdePausa++;
     sumarSegundos(1);
+    sumarEnHora();
     estado.sumaDistancia += estado.metricas.distanciaCm;
     if (estado.problemas.length === 0) {
       estado.segundosBien++;
@@ -930,7 +946,8 @@ function datosSesion() {
     alertas: estado.alertas,
     pausas: estado.pausasHechas,
     distancia_promedio_cm: estado.segundosActivos ? Math.round(estado.sumaDistancia / estado.segundosActivos) : null,
-    segundos_por_problema: problemas
+    segundos_por_problema: problemas,
+    por_hora: structuredClone(estado.porHora)
   };
 }
 

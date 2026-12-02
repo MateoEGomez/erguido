@@ -11,6 +11,8 @@ create table if not exists public.sesiones (
   segundos_por_problema jsonb not null default '{}'::jsonb
 );
 
+alter table public.sesiones add column if not exists por_hora jsonb not null default '{}'::jsonb;
+
 create index if not exists sesiones_usuario_fecha on public.sesiones (user_id, iniciada_en desc);
 
 create table if not exists public.analisis_escritorio (
