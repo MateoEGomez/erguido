@@ -16,6 +16,7 @@ export const preferenciasListas = new Promise(resolver => {
 });
 let usuarioActual = null;
 let temporizador = null;
+let cargaRemota = null;
 
 function leerFormulario() {
   const datos = {};
@@ -116,19 +117,22 @@ for (const id of CAMPOS) {
   el(id).addEventListener("change", alCambiarCampo);
 }
 
+async function cargarRemotas() {
+  const remotas = await leerPreferencias();
+  if (remotas) {
+    aplicar(remotas);
+    guardarLocal(leerFormulario());
+  } else {
+    await guardarPreferencias(leerFormulario());
+  }
+}
+
 alCambiarUsuario(async usuario => {
   const id = usuario?.id || null;
   if (id !== usuarioActual) {
     usuarioActual = id;
-    if (usuario) {
-      const remotas = await leerPreferencias();
-      if (remotas) {
-        aplicar(remotas);
-        guardarLocal(leerFormulario());
-      } else {
-        await guardarPreferencias(leerFormulario());
-      }
-    }
+    cargaRemota = usuario ? cargarRemotas() : null;
   }
+  await cargaRemota;
   avisarListas();
 });
