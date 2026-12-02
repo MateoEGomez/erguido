@@ -5,6 +5,9 @@ import {
   DrawingUtils
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 import { PROBLEMAS, calcularMetricas, estimarDistancia, estimarDistanciaCara, suavizar, promediar, evaluar } from "./postura.js";
+import { pedirAnalisis, proveedorActual, datosProveedor, PROVEEDORES } from "./coach.js";
+import "./panelIA.js";
+import { guardarSesion } from "./progreso.js";
 import { soportaFlotante, abrirFlotante } from "./flotante.js";
 import { iniciarChat } from "./chat.js";
 
@@ -12,7 +15,6 @@ const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
 const MODELO_POSE = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 const MODELO_CARA = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 const CADA_CUADROS_CARA = 2;
-const CLAVE_STORAGE = "erguido_clave_ia";
 const DISTANCIA_STORAGE = "erguido_distancia_minima";
 const MAX_HISTORIAL = 600;
 const PESTANIA_STORAGE = "erguido_pestania";
@@ -507,6 +509,10 @@ function terminarCalibracion() {
     return;
   }
   estado.base = promediar(estado.muestras);
+  if (!estado.idSesion) {
+    estado.idSesion = crypto.randomUUID();
+    estado.inicioSesion = new Date().toISOString();
+  }
   estado.metricas = { ...estado.base };
   el("btnCalibrar").textContent = "Recalibrar";
   if (muyCerca(estado.base.distanciaCm)) {
@@ -555,6 +561,10 @@ function tic() {
 
   actualizarPanel();
   dibujarHistorial();
+
+  if (estado.presente && estado.segundosActivos % 30 === 0) {
+    guardarSesion(datosSesion());
+  }
 
   if (estado.segundosDesdePausa >= ajustes().intervaloPausa && el("modalPausa").classList.contains("oculto")) {
     abrirPausa();
@@ -665,6 +675,23 @@ function cerrarPausa() {
   estado.segundosDesdePausa = 0;
 }
 
+function datosSesion() {
+  const problemas = {};
+  for (const clave in estado.segundosPorProblema) {
+    problemas[clave] = estado.segundosPorProblema[clave];
+  }
+  return {
+    id: estado.idSesion,
+    iniciada_en: estado.inicioSesion,
+    segundos_activos: estado.segundosActivos,
+    segundos_bien: estado.segundosBien,
+    alertas: estado.alertas,
+    pausas: estado.pausasHechas,
+    distancia_promedio_cm: estado.segundosActivos ? Math.round(estado.sumaDistancia / estado.segundosActivos) : null,
+    segundos_por_problema: problemas
+  };
+}
+
 function resumenSesion() {
   const minutos = segundos => Math.round((segundos / 60) * 10) / 10;
   const problemas = {};
@@ -695,6 +722,34 @@ function guardarClave() {
   el("claveIA").placeholder = "API key guardada ✓";
 }
 
+async function consultarCoach() {
+  const salida = el("respuestaCoach");
+  const proveedor = proveedorActual();
+  if (!datosProveedor(proveedor).clave) {
+    salida.classList.remove("cargando");
+    salida.textContent = `Primero cargá y guardá tu API key de ${PROVEEDORES[proveedor].nombre}.`;
+    return;
+  }
+  if (estado.segundosActivos < 30) {
+    salida.classList.remove("cargando");
+    salida.textContent = "Necesito al menos 30 segundos de sesión calibrada para analizar algo.";
+    return;
+  }
+
+  const boton = el("btnCoach");
+  boton.disabled = true;
+  salida.classList.add("cargando");
+  salida.textContent = "El coach está analizando tu sesión...";
+  try {
+    salida.textContent = await pedirAnalisis(resumenSesion(), aviso => salida.textContent = aviso);
+  } catch (error) {
+    salida.textContent = error.message;
+  } finally {
+    salida.classList.remove("cargando");
+    boton.disabled = false;
+  }
+}
+
 async function pedirPermisoNotificaciones() {
   if (el("notificaciones").checked && "Notification" in window && Notification.permission === "default") {
     await Notification.requestPermission();
@@ -710,19 +765,21 @@ el("distanciaMinima").addEventListener("change", () => {
   estado.ultimaDistanciaMostrada = 0;
 });
 
-if (localStorage.getItem(CLAVE_STORAGE)) {
-  el("claveIA").placeholder = "API key guardada ✓";
-}
-
 el("btnCamara").addEventListener("click", activarCamara);
 el("btnCalibrar").addEventListener("click", calibrar);
 el("btnPausar").addEventListener("click", alternarPausa);
 el("btnSiguiente").addEventListener("click", siguienteEjercicio);
 el("btnSaltar").addEventListener("click", cerrarPausa);
 el("btnGuardarClave").addEventListener("click", guardarClave);
+el("btnCoach").addEventListener("click", consultarCoach);
 el("notificaciones").addEventListener("change", pedirPermisoNotificaciones);
 el("btnFlotante").addEventListener("click", alternarFlotante);
 window.addEventListener("resize", dibujarHistorial);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && estado.idSesion) {
+    guardarSesion(datosSesion());
+  }
+});
 
 function mostrarPestania(nombre) {
   document.body.dataset.pestania = nombre;

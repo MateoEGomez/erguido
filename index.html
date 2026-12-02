@@ -78,6 +78,35 @@
           </div>
         </aside>
       </div>
+
+      <div class="tarjeta progreso">
+        <span class="etiqueta">Mi progreso</span>
+        <p id="progresoSinConfigurar" class="ayuda oculto">El historial todavía no está conectado a la base de datos.</p>
+
+        <div id="progresoLogin" class="oculto">
+          <p class="ayuda">Entrá con tu email para guardar tus sesiones y ver cómo mejora tu postura día a día. Te mandamos un link, sin contraseña.</p>
+          <div class="fila-clave">
+            <input type="email" id="progresoEmail" placeholder="tu@email.com" autocomplete="email">
+            <button id="btnEnviarLink" class="btn primario chico">Enviarme el link</button>
+          </div>
+          <p id="progresoMensaje" class="estado-ia oculto"></p>
+        </div>
+
+        <div id="progresoDatos" class="oculto">
+          <div class="progreso-usuario">
+            <span>Conectado como <strong id="progresoUsuario"></strong></span>
+            <button id="btnCerrarSesion" class="btn chico">Salir</button>
+          </div>
+          <div class="metricas">
+            <div><strong id="progresoPromedio">–</strong><small>Postura correcta (7 días)</small></div>
+            <div><strong id="progresoSesiones">0</strong><small>Sesiones esta semana</small></div>
+            <div><strong id="progresoTiempo">0 min</strong><small>Tiempo esta semana</small></div>
+          </div>
+          <p id="progresoResumen" class="progreso-resumen"></p>
+          <canvas id="graficoProgreso" class="grafico-progreso"></canvas>
+          <p class="ayuda">Postura correcta por día, últimos 14 días. <span id="progresoGuardado"></span></p>
+        </div>
+      </div>
     </section>
 
     <!-- ============ SESIÓN ============ -->
@@ -112,6 +141,65 @@
           <small>Próxima pausa en</small>
           <strong id="proximaPausa">–</strong>
         </div>
+        <p id="distancia" class="distancia">Distancia a la pantalla: –</p>
+        <ul id="problemas" class="problemas"></ul>
+      </div>
+
+      <div class="tarjeta">
+        <span class="etiqueta">Ajustes</span>
+        <label>Sensibilidad
+          <select id="sensibilidad">
+            <option value="0.7">Baja</option>
+            <option value="1" selected>Media</option>
+            <option value="1.4">Alta</option>
+          </select>
+        </label>
+        <label>Avisar después de
+          <select id="demora">
+            <option value="3">3 segundos</option>
+            <option value="8" selected>8 segundos</option>
+            <option value="20">20 segundos</option>
+          </select>
+        </label>
+        <label>Pausa activa cada
+          <select id="intervaloPausa">
+            <option value="1">1 minuto (demo)</option>
+            <option value="30">30 minutos</option>
+            <option value="45" selected>45 minutos</option>
+            <option value="60">60 minutos</option>
+          </select>
+        </label>
+        <label>Distancia mínima
+          <select id="distanciaMinima">
+            <option value="0">Desactivada</option>
+            <option value="30">30 cm</option>
+            <option value="35">35 cm</option>
+            <option value="40">40 cm</option>
+            <option value="45" selected>45 cm (recomendado)</option>
+            <option value="50">50 cm</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="sonido" checked> Sonido en las alertas</label>
+        <label class="check"><input type="checkbox" id="notificaciones"> Notificaciones del sistema</label>
+      </div>
+
+      <div class="tarjeta coach">
+        <span class="etiqueta">Coach IA</span>
+        <p class="ayuda">Analiza las estadísticas de tu sesión (nunca imágenes) y te arma una rutina personalizada.</p>
+        <label>Proveedor de IA
+          <select id="proveedorIA">
+            <option value="gemini">Gemini (Google)</option>
+            <option value="claude">Claude (Anthropic) · beta</option>
+          </select>
+        </label>
+        <div class="fila-clave">
+          <input type="password" id="claveIA" placeholder="API key de Gemini">
+          <button id="btnGuardarClave" class="btn chico">Guardar</button>
+        </div>
+        <p id="ayudaIA" class="ayuda"></p>
+        <p id="estadoIA" class="estado-ia">Sin key cargada.</p>
+        <button id="btnCoach" class="btn primario ancho">Pedir análisis al coach</button>
+        <div id="respuestaCoach" class="respuesta"></div>
       </div>
 
       <div class="sesion-grilla">

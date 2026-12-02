@@ -27,9 +27,32 @@ npx http-server -p 3010 -c-1
 
 y abrir http://localhost:3010 en Chrome o Edge.
 
-## API key de Gemini
+## Proveedor de IA
 
-Se consigue gratis en https://aistudio.google.com/apikey y se carga desde la app (queda guardada en el navegador, no en el código). La app elige sola el modelo Flash disponible más nuevo.
+En la tarjeta Coach IA se elige el proveedor y se carga su API key. Queda guardada solo en el navegador, nunca en el código. Al guardarla, la app la verifica y elige modelos económicos:
+
+| Key | Coach | Foto del escritorio |
+|---|---|---|
+| Gemini gratuita ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)) | gemini-3.8-flash, con respaldo en otros modelos gratis | igual |
+| Gemini paga | gemini-3.5-flash-lite | gemini-3.8-flash |
+| Claude, beta ([platform.claude.com](https://platform.claude.com)) | Claude Haiku 5.5 | Claude Haiku 5.5 |
+
+Para saber si una key de Gemini es paga, la app hace un pedido mínimo (16 tokens de salida como máximo) a un modelo que no tiene plan gratuito. La API de Claude siempre es paga, aunque los planes Max, Ultra y Team de claude.ai incluyen créditos mensuales para la API.
+
+Si Gemini está saturado (503) la app reintenta y cambia de modelo sola.
+
+## Historial de progreso (Supabase)
+
+Cada usuario entra con su email (link mágico, sin contraseña) y la app guarda sus sesiones cada 30 segundos de uso y sus análisis de escritorio. La sección "Mi progreso" muestra la postura correcta de los últimos 14 días y la compara con la semana anterior.
+
+Para conectarlo:
+
+1. Crear un proyecto en [supabase.com](https://supabase.com).
+2. En SQL Editor, pegar y ejecutar [supabase/schema.sql](supabase/schema.sql). Crea las tablas `sesiones` y `analisis_escritorio` con seguridad por fila: cada usuario solo puede ver y modificar sus propios datos.
+3. En Authentication → URL Configuration, poner `https://erguido.vercel.app` como Site URL y agregar `http://localhost:3010` en Redirect URLs.
+4. En Project Settings → API, copiar la Project URL y la clave pública (anon / publishable) a [js/config.js](js/config.js).
+
+La clave pública está pensada para ir en el navegador: la protección la dan las políticas de seguridad por fila. Nunca hay que poner la clave `service_role` (o secret) en el código.
 
 ## Deploy
 

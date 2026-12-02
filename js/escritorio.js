@@ -1,3 +1,7 @@
+import { analizarEscritorio } from "./coach.js";
+import { guardarEscritorio } from "./progreso.js";
+
+
 const LADO_MAXIMO = 1280;
 
 export async function prepararImagen(archivo) {

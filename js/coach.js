@@ -1,58 +1,104 @@
-const API = "https://generativelanguage.googleapis.com/v1beta";
-const MODELOS_RESPALDO = ["models/gemini-flash-latest", "models/gemini-flash-lite-latest"];
-const EXCLUIR = /(image|tts|live|audio|embedding|exp|thinking|robotics|computer)/;
-const MAX_MODELOS = 3;
-const ESTADOS_SATURADO = [429, 500, 503, 504];
+import * as gemini from "./ia/gemini.js";
+import * as claude from "./ia/claude.js";
 
-let modelos = null;
-let modeloQueAnduvo = null;
+const STORAGE = "erguido_ia";
+const STORAGE_VIEJO = "erguido_clave_ia";
 
-function version(nombre) {
-  const coincidencia = nombre.match(/gemini-(d+(?:.d+)?)/);
-  return coincidencia ? parseFloat(coincidencia[1]) : 0;
-}
-
-function puntaje(nombre) {
-  const lite = nombre.includes("lite") ? 1 : 0;
-  const preview = nombre.includes("preview") ? 1 : 0;
-  return lite + preview * 2;
-}
-
-async function listarModelos(clave) {
-  if (modelos) {
-    return modelos;
+export const PROVEEDORES = {
+  gemini: {
+    nombre: "Gemini (Google)",
+    placeholder: "API key de Gemini",
+    ayuda: "Conseguila gratis en aistudio.google.com/apikey"
+  },
+  claude: {
+    nombre: "Claude (Anthropic)",
+    placeholder: "API key de Claude",
+    ayuda: "Beta: todavía no probado con una key real. La key se crea en platform.claude.com y se paga por uso, salvo que tu plan Max, Ultra o Team incluya créditos."
   }
+};
+
+function leerConfig() {
+  let config = {};
   try {
-    const respuesta = await fetch(`${API}/models?pageSize=200`, {
-      headers: { "x-goog-api-key": clave }
-    });
-    if (!respuesta.ok) {
-      return MODELOS_RESPALDO;
-    }
-    const datos = await respuesta.json();
-    const candidatos = (datos.models || [])
-      .filter(m => (m.supportedGenerationMethods || []).includes("generateContent"))
-      .map(m => m.name)
-      .filter(nombre => nombre.includes("flash") && !EXCLUIR.test(nombre));
-
-    candidatos.sort((a, b) => puntaje(a) - puntaje(b) || version(b) - version(a));
-    modelos = candidatos.length ? candidatos : MODELOS_RESPALDO;
+    config = JSON.parse(localStorage.getItem(STORAGE)) || {};
   } catch {
-    return MODELOS_RESPALDO;
+    config = {};
   }
-  return modelos;
+  const vieja = localStorage.getItem(STORAGE_VIEJO);
+  if (vieja && !config.gemini) {
+    config.gemini = { clave: vieja };
+    config.proveedor = config.proveedor || "gemini";
+    localStorage.setItem(STORAGE, JSON.stringify(config));
+    localStorage.removeItem(STORAGE_VIEJO);
+  }
+  return config;
 }
 
-async function modelosAProbar(clave) {
-  const lista = await listarModelos(clave);
-  const ordenada = modeloQueAnduvo && lista.includes(modeloQueAnduvo)
-    ? [modeloQueAnduvo, ...lista.filter(m => m !== modeloQueAnduvo)]
-    : lista;
-  return ordenada.slice(0, MAX_MODELOS);
+function guardarConfig(config) {
+  localStorage.setItem(STORAGE, JSON.stringify(config));
 }
 
-function esperar(milisegundos) {
-  return new Promise(resolver => setTimeout(resolver, milisegundos));
+export function proveedorActual() {
+  return leerConfig().proveedor || "gemini";
+}
+
+export function elegirProveedor(proveedor) {
+  const config = leerConfig();
+  config.proveedor = proveedor;
+  guardarConfig(config);
+}
+
+export function datosProveedor(proveedor) {
+  return leerConfig()[proveedor] || {};
+}
+
+export function describir(proveedor) {
+  const datos = datosProveedor(proveedor);
+  if (!datos.clave) {
+    return "Sin key cargada.";
+  }
+  if (!datos.plan) {
+    return "Key guardada. El plan se detecta en el primer uso.";
+  }
+  if (proveedor === "claude") {
+    return `Key válida · pago por uso · modelo: ${claude.modeloPara()} (el más económico)`;
+  }
+  const plan = datos.plan === "pago" ? "plan pago" : "plan gratuito";
+  const aclaracion = datos.confirmado ? "" : " (no se pudo confirmar)";
+  const coach = gemini.modelosPara(datos.plan, "coach")[0];
+  const fotos = gemini.modelosPara(datos.plan, "escritorio")[0];
+  return `Key válida · ${plan}${aclaracion} · coach: ${coach} · fotos: ${fotos}`;
+}
+
+export async function configurarClave(proveedor, clave) {
+  const modulo = proveedor === "claude" ? claude : gemini;
+  const resultado = await modulo.detectarPlan(clave);
+  const config = leerConfig();
+  config.proveedor = proveedor;
+  config[proveedor] = { clave, plan: resultado.plan, confirmado: resultado.confirmado };
+  guardarConfig(config);
+  return describir(proveedor);
+}
+
+async function listo() {
+  const proveedor = proveedorActual();
+  const datos = datosProveedor(proveedor);
+  if (!datos.clave) {
+    throw new Error(`Primero cargá tu API key de ${PROVEEDORES[proveedor].nombre} en la tarjeta Coach IA.`);
+  }
+  if (!datos.plan) {
+    await configurarClave(proveedor, datos.clave);
+    return { proveedor, ...datosProveedor(proveedor) };
+  }
+  return { proveedor, ...datos };
+}
+
+async function generar(tarea, pedido, alAvisar) {
+  const { proveedor, clave, plan } = await listo();
+  if (proveedor === "claude") {
+    return claude.generar(clave, tarea, pedido);
+  }
+  return gemini.generar(clave, plan, tarea, pedido, alAvisar);
 }
 
 const INSTRUCCIONES = `Sos el coach de "Erguido", una app de bienestar que detecta la postura frente a la computadora con la cámara web.
@@ -80,72 +126,11 @@ function limpiar(texto) {
     .trim();
 }
 
-async function pedirAModelo(clave, modelo, cuerpo) {
-  let respuesta;
-  try {
-    respuesta = await fetch(`${API}/${modelo}:generateContent`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": clave
-      },
-      body: JSON.stringify(cuerpo)
-    });
-  } catch {
-    return { saturado: true, error: new Error("No se pudo conectar con el servicio de IA. Revisá tu conexión.") };
-  }
-
-  if (!respuesta.ok) {
-    const error = await respuesta.json().catch(() => ({}));
-    const mensaje = error.error?.message || "";
-    if (respuesta.status === 401 || respuesta.status === 403 || /api key/i.test(mensaje)) {
-      throw new Error("La API key no es válida o no tiene permisos.");
-    }
-    if (ESTADOS_SATURADO.includes(respuesta.status)) {
-      return { saturado: true, error: new Error("Los modelos gratuitos de Gemini están saturados en este momento. Esperá un minuto y probá de nuevo.") };
-    }
-    throw new Error(`El servicio de IA respondió con error ${respuesta.status}. ${mensaje}`.trim());
-  }
-
-  const datos = await respuesta.json();
-  const partes = datos.candidates?.[0]?.content?.parts || [];
-  const texto = partes.map(p => p.text || "").join("");
-  if (!texto) {
-    return { saturado: true, error: new Error("La IA no devolvió respuesta. Probá de nuevo.") };
-  }
-  return { texto };
-}
-
-async function llamarGemini(clave, cuerpo, alAvisar = () => {}) {
-  const lista = await modelosAProbar(clave);
-  let ultimoError = null;
-
-  for (let i = 0; i < lista.length; i++) {
-    const modelo = lista[i];
-    for (let intento = 0; intento < 2; intento++) {
-      if (i > 0 || intento > 0) {
-        const nombre = modelo.replace("models/", "");
-        alAvisar(intento > 0
-          ? `El modelo está saturado, reintentando con ${nombre}...`
-          : `Probando con otro modelo (${nombre})...`);
-        await esperar(intento > 0 ? 2500 : 800);
-      }
-      const resultado = await pedirAModelo(clave, modelo, cuerpo);
-      if (resultado.texto) {
-        modeloQueAnduvo = modelo;
-        return resultado.texto;
-      }
-      ultimoError = resultado.error;
-    }
-  }
-  throw ultimoError;
-}
-
-export async function pedirAnalisis(clave, resumen, alAvisar) {
-  const texto = await llamarGemini(clave, {
-    systemInstruction: { parts: [{ text: INSTRUCCIONES }] },
-    contents: [{ role: "user", parts: [{ text: armarPedido(resumen) }] }],
-    generationConfig: { temperature: 0.7 }
+export async function pedirAnalisis(resumen, alAvisar) {
+  const texto = await generar("coach", {
+    sistema: INSTRUCCIONES,
+    texto: armarPedido(resumen),
+    temperatura: 0.7
   }, alAvisar);
   return limpiar(texto);
 }
@@ -188,52 +173,46 @@ Basate en criterios ergonómicos reconocidos:
 Hablás en español rioplatense, claro y concreto. Cada recomendación tiene que ser una acción que la persona pueda hacer hoy, con lo que se ve en la foto si es posible (por ejemplo, usar libros para elevar el monitor).
 Si no ves algo en la foto, decilo en la observación en vez de inventarlo.
 No des diagnósticos médicos.
-Si la imagen no muestra un puesto de trabajo con computadora, marcá esValida en false y explicá por qué en motivoInvalida.`;
+Si la imagen no muestra un puesto de trabajo con computadora, marcá esValida en false y explicá por qué en motivoInvalida. Si es válida, dejá motivoInvalida vacío.`;
 
 const ESQUEMA_ESCRITORIO = {
-  type: "OBJECT",
+  type: "object",
   properties: {
-    esValida: { type: "BOOLEAN" },
-    motivoInvalida: { type: "STRING" },
-    puntaje: { type: "INTEGER", description: "Qué tan saludable es el puesto, de 0 a 100" },
-    resumen: { type: "STRING", description: "Diagnóstico general en dos oraciones" },
+    esValida: { type: "boolean" },
+    motivoInvalida: { type: "string" },
+    puntaje: { type: "integer", description: "Qué tan saludable es el puesto, de 0 a 100" },
+    resumen: { type: "string", description: "Diagnóstico general en dos oraciones" },
     elementos: {
-      type: "ARRAY",
+      type: "array",
       items: {
-        type: "OBJECT",
+        type: "object",
         properties: {
-          elemento: { type: "STRING", enum: ["Monitor", "Silla", "Teclado y mouse", "Iluminación", "Escritorio", "Postura"] },
-          estado: { type: "STRING", enum: ["bien", "mejorable", "mal", "no se ve"] },
-          observacion: { type: "STRING", description: "Qué se ve en la foto" },
-          recomendacion: { type: "STRING", description: "Qué cambiar, concreto" }
+          elemento: { type: "string", enum: ["Monitor", "Silla", "Teclado y mouse", "Iluminación", "Escritorio", "Postura"] },
+          estado: { type: "string", enum: ["bien", "mejorable", "mal", "no se ve"] },
+          observacion: { type: "string", description: "Qué se ve en la foto" },
+          recomendacion: { type: "string", description: "Qué cambiar, concreto" }
         },
-        required: ["elemento", "estado", "observacion", "recomendacion"]
+        required: ["elemento", "estado", "observacion", "recomendacion"],
+        additionalProperties: false
       }
     },
     pasos: {
-      type: "ARRAY",
+      type: "array",
       description: "Los cambios ordenados de mayor a menor impacto, como máximo 5",
-      items: { type: "STRING" }
+      items: { type: "string" }
     }
   },
-  required: ["esValida", "puntaje", "resumen", "elementos", "pasos"]
+  required: ["esValida", "motivoInvalida", "puntaje", "resumen", "elementos", "pasos"],
+  additionalProperties: false
 };
 
-export async function analizarEscritorio(clave, imagenBase64, tipo, alAvisar) {
-  const texto = await llamarGemini(clave, {
-    systemInstruction: { parts: [{ text: INSTRUCCIONES_ESCRITORIO }] },
-    contents: [{
-      role: "user",
-      parts: [
-        { inlineData: { mimeType: tipo, data: imagenBase64 } },
-        { text: "Analizá mi puesto de trabajo y decime cómo acomodarlo de la forma más sana." }
-      ]
-    }],
-    generationConfig: {
-      temperature: 0.4,
-      responseMimeType: "application/json",
-      responseSchema: ESQUEMA_ESCRITORIO
-    }
+export async function analizarEscritorio(imagen, alAvisar) {
+  const texto = await generar("escritorio", {
+    sistema: INSTRUCCIONES_ESCRITORIO,
+    texto: "Analizá mi puesto de trabajo y decime cómo acomodarlo de la forma más sana.",
+    imagen,
+    esquema: ESQUEMA_ESCRITORIO,
+    temperatura: 0.4
   }, alAvisar);
   try {
     return JSON.parse(texto);
