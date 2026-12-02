@@ -13,6 +13,7 @@ import { iniciarSentado, sumarSegundos, segundosSentadoHoy } from "./sentado.js"
 import { guardarSesion } from "./datos.js";
 import "./cuenta.js";
 import "./progreso.js";
+import { notificar, pedirPermisoNotificaciones } from "./notificaciones.js";
 import { mostrarResumen } from "./resumen.js";
 import { soportaFlotante, abrirFlotante } from "./flotante.js";
 import { iniciarChat } from "./chat.js";
@@ -145,7 +146,6 @@ function ajustes() {
     demora: parseInt(el("demora").value, 10) * 1000,
     intervaloPausa: parseInt(el("intervaloPausa").value, 10) * 60,
     sonido: el("sonido").checked,
-    notificaciones: el("notificaciones").checked,
     distanciaMinima: parseInt(el("distanciaMinima").value, 10),
     tipoPausa: el("tipoPausa").value
   };
@@ -456,9 +456,7 @@ function entrarEnAlerta() {
   if (opciones.sonido) {
     sonar();
   }
-  if (opciones.notificaciones && document.hidden && Notification.permission === "granted") {
-    new Notification("Erguido", { body: PROBLEMAS[estado.problemas[0]].consejo });
-  }
+  notificar(PROBLEMAS[estado.problemas[0]].consejo);
 }
 
 function salirDeAlerta() {
@@ -882,9 +880,7 @@ function abrirPausa() {
   if (ajustes().sonido) {
     sonar();
   }
-  if (ajustes().notificaciones && document.hidden && Notification.permission === "granted") {
-    new Notification("Erguido", { body: ajustes().tipoPausa === "sentado" ? "Pausa activa: 3 minutos de movimiento sin levantarte" : "Pausa activa: levantate y caminá 3 minutos" });
-  }
+  notificar(ajustes().tipoPausa === "sentado" ? "Pausa activa: 3 minutos de movimiento sin levantarte" : "Pausa activa: levantate y caminá 3 minutos");
 }
 
 function mostrarEjercicio() {
@@ -987,24 +983,18 @@ function resumenSesion() {
   };
 }
 
-async function pedirPermisoNotificaciones() {
-  if (el("notificaciones").checked && "Notification" in window && Notification.permission === "default") {
-    await Notification.requestPermission();
-  }
-}
-
 el("btnSinCaminar").addEventListener("click", cambiarASinCaminar);
 el("distanciaMinima").addEventListener("change", () => {
   estado.ultimaDistanciaMostrada = 0;
 });
 
 el("btnCamara").addEventListener("click", activarCamara);
+el("btnCamara").addEventListener("click", pedirPermisoNotificaciones);
 el("btnCalibrar").addEventListener("click", calibrar);
 el("btnPausar").addEventListener("click", alternarPausa);
 el("btnTerminar").addEventListener("click", terminarSesion);
 el("btnSiguiente").addEventListener("click", siguienteEjercicio);
 el("btnSaltar").addEventListener("click", cerrarPausa);
-el("notificaciones").addEventListener("change", pedirPermisoNotificaciones);
 el("btnFlotante").addEventListener("click", alternarFlotante);
 window.addEventListener("resize", dibujarHistorial);
 document.addEventListener("visibilitychange", () => {

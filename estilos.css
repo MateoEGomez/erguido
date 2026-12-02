@@ -1653,6 +1653,15 @@ input[type="email"]::placeholder {
   border-top: 2px dashed var(--violeta-palido);
 }
 
+.notificaciones-detalle:not(.oculto) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.notificaciones-detalle .error { color: var(--amarillo); }
+
 .horarios-texto {
   font-size: 14px;
   line-height: 1.5;

@@ -1,3 +1,5 @@
+import { notificar } from "./notificaciones.js";
+
 const STORAGE = "erguido_sentado_hoy";
 const HORA = 3600;
 const LIMITE_BARRA = 8 * HORA;
@@ -85,9 +87,7 @@ function mostrarAviso(aviso) {
   const texto = typeof aviso.texto === "function" ? aviso.texto(opciones.perfil()) : aviso.texto;
   el("avisoSentadoTexto").textContent = texto;
   opciones.sonar();
-  if (document.hidden && "Notification" in window && Notification.permission === "granted") {
-    new Notification("Erguido", { body: `${aviso.titulo}. ${texto}` });
-  }
+  notificar(`${aviso.titulo}. ${texto}`);
 }
 
 function revisarAvisos() {
