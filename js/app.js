@@ -4,7 +4,7 @@ import {
   FilesetResolver,
   DrawingUtils
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-import { PROBLEMAS, calcularMetricas, estimarDistancia, estimarDistanciaCara, suavizar, promediar, evaluar, manoLevantada } from "./postura.js";
+import { PROBLEMAS, calcularMetricas, estimarDistancia, estimarDistanciaCara, suavizar, calcularBase, mediana, hombrosConfiables, evaluar, manoLevantada } from "./postura.js";
 import { crearSilueta, dibujarSilueta, ubicarHombros } from "./silueta.js";
 import "./panelIA.js";
 import { leerPerfil } from "./preferencias.js";
@@ -19,7 +19,7 @@ import { soportaFlotante, abrirFlotante } from "./flotante.js";
 import { iniciarChat } from "./chat.js";
 
 const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
-const MODELO_POSE = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+const MODELO_POSE = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task";
 const MODELO_CARA = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 const CADA_CUADROS_CARA = 2;
 const MAX_HISTORIAL = 600;
@@ -34,6 +34,9 @@ const COLORES = {
   guia: "#c4b5fd"
 };
 const LECTURAS_DISTANCIA = 15;
+const VENTANA_HOMBROS = 2000;
+const MUESTRAS_CALIBRACION = 10;
+const ESPERA_CALIBRACION = 6000;
 
 const CAMINATA = [
   { nombre: "Levantate y caminá", descripcion: "Caminá por tu casa u oficina, buscá un vaso de agua o subí una escalera. Te aviso con un sonido cuando sea hora de volver.", segundos: 180, tipo: "caminata" }
@@ -126,6 +129,7 @@ const estado = {
   segundosDesdePausa: 0,
   pausasHechas: 0,
   sumaDistancia: 0,
+  lecturasHombros: [],
   lecturasDistancia: [],
   distanciaFiltrada: null,
   ultimaDistanciaMostrada: 0,
@@ -351,6 +355,7 @@ function procesar(resultado) {
   estado.ausenteDesde = null;
   estado.metricas = suavizar(estado.metricas, nuevas);
   estado.metricas.distanciaCm = filtrarDistancia(nuevas.distanciaCm);
+  estado.metricas.incHombros = filtrarHombros(nuevas);
   mostrarDistancia(estado.metricas.distanciaCm);
   dibujar(puntos);
 
@@ -363,7 +368,7 @@ function procesar(resultado) {
     return;
   }
 
-  estado.problemas = evaluar(estado.metricas, estado.base, ajustes().sensibilidad, ajustes().distanciaMinima, estado.problemas.includes("cerca"));
+  estado.problemas = evaluar(estado.metricas, estado.base, ajustes().sensibilidad, ajustes().distanciaMinima, estado.problemas);
   actualizarAlertas();
   mostrarSilueta(puntos);
 }
@@ -419,11 +424,21 @@ function dibujar(puntos) {
   }
 }
 
+function detalleBuenaPostura() {
+  if (!hombrosConfiables(estado.metricas)) {
+    return "Tus hombros no entran en la imagen, así que no se controla si están desnivelados. Alejate un poco o bajá la cámara.";
+  }
+  if (!hombrosConfiables(estado.base)) {
+    return "Ahora sí se ven tus hombros. Tocá \"Recalibrar\" para controlarlos también.";
+  }
+  return "¡Seguí así!";
+}
+
 function actualizarAlertas() {
   if (estado.problemas.length === 0) {
     estado.inicioProblema = null;
     salirDeAlerta();
-    mostrarEstado("verde", "Buena postura", "¡Seguí así!");
+    mostrarEstado("verde", "Buena postura", detalleBuenaPostura());
     return;
   }
 
@@ -479,6 +494,15 @@ function sonar() {
     oscilador.start(audio.currentTime + retraso);
     oscilador.stop(audio.currentTime + retraso + 0.2);
   });
+}
+
+function filtrarHombros(nuevas) {
+  const ahora = performance.now();
+  estado.lecturasHombros = estado.lecturasHombros.filter(lectura => ahora - lectura.momento <= VENTANA_HOMBROS);
+  if (nuevas.hombrosEnCuadro) {
+    estado.lecturasHombros.push({ momento: ahora, valor: nuevas.incHombros });
+  }
+  return estado.lecturasHombros.length ? mediana(estado.lecturasHombros.map(lectura => lectura.valor)) : nuevas.incHombros;
 }
 
 function filtrarDistancia(centimetros) {
@@ -611,19 +635,24 @@ function calibrar() {
     cuenta.textContent = "Midiendo...";
     estado.muestras = [];
     estado.cuadrosCalibracion = [];
-    setTimeout(terminarCalibracion, 2000);
+    const limite = performance.now() + ESPERA_CALIBRACION;
+    setTimeout(() => terminarCalibracion(limite), 2000);
   }, 1000);
 }
 
-function terminarCalibracion() {
+function terminarCalibracion(limite) {
+  if (estado.muestras.length < MUESTRAS_CALIBRACION && performance.now() < limite) {
+    setTimeout(() => terminarCalibracion(limite), 250);
+    return;
+  }
   estado.calibrando = false;
   el("btnTerminar").disabled = estado.segundosActivos < MINIMO_PARA_TERMINAR;
   el("cuentaCalibracion").classList.add("oculto");
-  if (estado.muestras.length < 10) {
+  if (estado.muestras.length < MUESTRAS_CALIBRACION) {
     mostrarEstado("gris", "No pude calibrar", "Asegurate de que se vean tu cara y tus hombros, y probá de nuevo.");
     return;
   }
-  estado.base = promediar(estado.muestras);
+  estado.base = calcularBase(estado.muestras);
   estado.silueta = crearSilueta(estado.cuadrosCalibracion, lienzo.width, lienzo.height);
   estado.cuadrosCalibracion = [];
   if (!estado.idSesion) {

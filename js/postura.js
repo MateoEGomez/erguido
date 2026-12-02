@@ -8,6 +8,10 @@ const HOMBRO_DER = 12;
 const MUNECA_IZQ = 15;
 const MUNECA_DER = 16;
 const ALTURA_MANO = 0.35;
+const MARGEN_CUADRO = 0.03;
+const HOMBROS_CONFIABLES = 0.9;
+const GRADOS_HOMBROS = 7;
+const MAXIMO_RUIDO_HOMBROS = 2.5;
 
 const DISTANCIA_OJOS_CM = 6.3;
 const CAMPO_VISION_GRADOS = 62;
@@ -85,6 +89,28 @@ function inclinacion(a, b) {
   return Math.atan2(derecho.y - izquierdo.y, derecho.x - izquierdo.x) * 180 / Math.PI;
 }
 
+function dentroDelCuadro(p) {
+  return p.x > MARGEN_CUADRO && p.x < 1 - MARGEN_CUADRO && p.y < 1 - MARGEN_CUADRO;
+}
+
+export function hombrosConfiables(metricas) {
+  return metricas.hombrosEnCuadro >= HOMBROS_CONFIABLES;
+}
+
+export function mediana(valores) {
+  const ordenados = [...valores].sort((a, b) => a - b);
+  const mitad = Math.floor(ordenados.length / 2);
+  return ordenados.length % 2 ? ordenados[mitad] : (ordenados[mitad - 1] + ordenados[mitad]) / 2;
+}
+
+export function calcularBase(muestras) {
+  const base = promediar(muestras);
+  const inclinaciones = muestras.map(m => m.incHombros);
+  base.incHombros = mediana(inclinaciones);
+  base.ruidoHombros = Math.min(MAXIMO_RUIDO_HOMBROS, mediana(inclinaciones.map(valor => Math.abs(valor - base.incHombros))) * 1.5);
+  return base;
+}
+
 export function calcularMetricas(puntos, ancho, alto) {
   const hombroIzq = punto(puntos, HOMBRO_IZQ, ancho, alto);
   const hombroDer = punto(puntos, HOMBRO_DER, ancho, alto);
@@ -115,6 +141,7 @@ export function calcularMetricas(puntos, ancho, alto) {
     cuello: (centroHombros.y - centroOrejas.y) / anchoHombros,
     nariz: (centroHombros.y - nariz.y) / anchoHombros,
     incHombros: inclinacion(hombroIzq, hombroDer),
+    hombrosEnCuadro: dentroDelCuadro(puntos[HOMBRO_IZQ]) && dentroDelCuadro(puntos[HOMBRO_DER]) ? 1 : 0,
     incCabeza: inclinacion(orejaIzq, orejaDer)
   };
 }
@@ -138,7 +165,7 @@ export function promediar(muestras) {
   return resultado;
 }
 
-export function evaluar(actual, base, sensibilidad, distanciaMinima, cercaAntes = false) {
+export function evaluar(actual, base, sensibilidad, distanciaMinima, anteriores = []) {
   const problemas = [];
 
   const caidaCuello = actual.cuello < base.cuello * (1 - 0.15 / sensibilidad);
@@ -148,13 +175,14 @@ export function evaluar(actual, base, sensibilidad, distanciaMinima, cercaAntes 
   }
 
   const masGrandeQueBase = actual.anchoHombros > base.anchoHombros * (1 + 0.18 / sensibilidad);
-  const limiteDistancia = cercaAntes ? distanciaMinima + 3 : distanciaMinima;
+  const limiteDistancia = anteriores.includes("cerca") ? distanciaMinima + 3 : distanciaMinima;
   const debajoDelMinimo = distanciaMinima > 0 && actual.distanciaCm < limiteDistancia;
   if (masGrandeQueBase || debajoDelMinimo) {
     problemas.push("cerca");
   }
 
-  if (Math.abs(actual.incHombros - base.incHombros) > 7 / sensibilidad) {
+  const limiteHombros = (GRADOS_HOMBROS / sensibilidad + base.ruidoHombros) * (anteriores.includes("hombros") ? 0.75 : 1);
+  if (hombrosConfiables(actual) && hombrosConfiables(base) && Math.abs(actual.incHombros - base.incHombros) > limiteHombros) {
     problemas.push("hombros");
   }
 
