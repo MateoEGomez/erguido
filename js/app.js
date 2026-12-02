@@ -204,6 +204,7 @@ async function activarCamara() {
       }
     }
 
+    document.documentElement.style.setProperty("--proporcion", (video.videoWidth / video.videoHeight).toFixed(4));
     lienzo.width = video.videoWidth;
     lienzo.height = video.videoHeight;
     estado.camaraActiva = true;

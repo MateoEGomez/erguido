@@ -319,8 +319,9 @@ textarea:focus-visible {
 
 .video-caja {
   position: relative;
-  height: min(calc(100vh - 150px), 72vw);
-  min-height: 320px;
+  aspect-ratio: var(--proporcion, 1.3333);
+  width: min(100%, max(320px, calc((100vh - 210px) * var(--proporcion, 1.3333))));
+  justify-self: center;
   background:
     radial-gradient(circle at 50% 40%, rgba(139, 92, 246, 0.16), transparent 60%),
     #07060b;
@@ -535,8 +536,7 @@ body:not([data-pestania="camara"]) .video-caja {
   right: 20px;
   bottom: 20px;
   width: 260px;
-  height: 195px;
-  min-height: 0;
+  height: auto;
   border-radius: 16px;
   border-color: var(--borde-fuerte);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6), var(--brillo);
@@ -548,7 +548,6 @@ body[data-pestania="coach"] .video-caja {
   top: 92px;
   bottom: auto;
   width: 200px;
-  height: 150px;
 }
 
 body:not([data-pestania="camara"]) .video-caja:has(#cartel:not(.oculto)) {
@@ -1646,9 +1645,7 @@ input[type="email"]::placeholder {
   }
 
   .video-caja {
-    height: auto;
-    min-height: 0;
-    aspect-ratio: 4 / 3;
+    width: min(100%, max(240px, calc((100vh - 260px) * var(--proporcion, 1.3333))));
   }
 
   .contenido {
@@ -1701,7 +1698,6 @@ input[type="email"]::placeholder {
   body:not([data-pestania="camara"]) .video-caja,
   body[data-pestania="coach"] .video-caja {
     width: 112px;
-    height: 84px;
     top: 72px;
     bottom: auto;
     right: 12px;
