@@ -34,7 +34,7 @@ export async function abrirFlotante(elementos, alCerrar) {
 
   ventana.addEventListener("pagehide", () => {
     elementos.forEach(elemento => origen.insertBefore(elemento, referencia));
-    video?.play();
+    video?.play().catch(() => {});
     alCerrar();
   });
 

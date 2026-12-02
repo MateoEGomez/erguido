@@ -13,6 +13,7 @@ import { iniciarSentado, sumarSegundos, segundosSentadoHoy } from "./sentado.js"
 import { guardarSesion } from "./datos.js";
 import "./cuenta.js";
 import "./progreso.js";
+import { mostrarResumen } from "./resumen.js";
 import { soportaFlotante, abrirFlotante } from "./flotante.js";
 import { iniciarChat } from "./chat.js";
 
@@ -74,6 +75,7 @@ const historialCtx = historialCanvas.getContext("2d");
 
 const AUSENCIA_PARA_PAUSAR = 30000;
 const MANO_PARA_REANUDAR = 1000;
+const MINIMO_PARA_TERMINAR = 30;
 const ESPERA_SILUETA = 1000;
 const DURACION_SILUETA_VERDE = 1500;
 const MENSAJES_PAUSA = {
@@ -118,6 +120,7 @@ const estado = {
   segundosPorProblema: {},
   alertasPorProblema: {},
   historial: [],
+  ultimaSesion: null,
   segundosDesdePausa: 0,
   pausasHechas: 0,
   sumaDistancia: 0,
@@ -573,7 +576,7 @@ async function alternarFlotante() {
 function cerrarFlotante() {
   estado.flotante = null;
   el("btnFlotante").textContent = "Ventana flotante";
-  el("cartel").classList.add("oculto");
+  el("cartel").classList.toggle("oculto", estado.camaraActiva);
   estado.generacion++;
   bucle();
 }
@@ -589,6 +592,7 @@ function calibrar() {
   }
   estado.ausenteDesde = null;
   estado.calibrando = true;
+  el("btnTerminar").disabled = true;
   estado.base = null;
   ocultarSilueta();
   salirDeAlerta();
@@ -614,6 +618,7 @@ function calibrar() {
 
 function terminarCalibracion() {
   estado.calibrando = false;
+  el("btnTerminar").disabled = estado.segundosActivos < MINIMO_PARA_TERMINAR;
   el("cuentaCalibracion").classList.add("oculto");
   if (estado.muestras.length < 10) {
     mostrarEstado("gris", "No pude calibrar", "Asegurate de que se vean tu cara y tus hombros, y probá de nuevo.");
@@ -691,6 +696,69 @@ function alternarPausa() {
   }
 }
 
+function terminarSesion() {
+  if (estado.calibrando || estado.segundosActivos < MINIMO_PARA_TERMINAR) {
+    return;
+  }
+  const datos = datosSesion();
+  estado.ultimaSesion = { resumen: resumenSesion(), segundos: estado.segundosActivos };
+  estado.flotante?.cerrar();
+  apagarCamara();
+  reiniciarSesion();
+  mostrarResumen(datos);
+}
+
+function apagarCamara() {
+  estado.camaraActiva = false;
+  estado.generacion++;
+  video.srcObject?.getTracks().forEach(pista => pista.stop());
+  video.srcObject = null;
+  ctx.clearRect(0, 0, lienzo.width, lienzo.height);
+  salirDeAlerta();
+  mostrarDistancia(filtrarDistancia(null));
+  el("cartel").textContent = "Sesión terminada. Activá la cámara para empezar otra.";
+  el("cartel").classList.remove("oculto");
+  el("btnCamara").textContent = "Activar cámara";
+  el("btnCamara").disabled = false;
+  el("btnCalibrar").textContent = "Calibrar postura";
+  el("btnPausar").textContent = "Pausar";
+  for (const id of ["btnCalibrar", "btnPausar", "btnFlotante"]) {
+    el(id).disabled = true;
+  }
+  mostrarEstado("gris", "Sin calibrar", "Activá la cámara y calibrá para empezar una sesión nueva.");
+}
+
+function reiniciarSesion() {
+  ocultarSilueta();
+  Object.assign(estado, {
+    idSesion: null,
+    inicioSesion: null,
+    base: null,
+    silueta: null,
+    metricas: null,
+    problemas: [],
+    presente: false,
+    inicioProblema: null,
+    ausenteDesde: null,
+    pausaAutomatica: false,
+    manoDesde: null,
+    distanciaCara: null,
+    iris: null,
+    ultimoTiempoVideo: -1,
+    segundosActivos: 0,
+    segundosBien: 0,
+    alertas: 0,
+    segundosPorProblema: {},
+    alertasPorProblema: {},
+    historial: [],
+    segundosDesdePausa: 0,
+    pausasHechas: 0,
+    sumaDistancia: 0
+  });
+  actualizarPanel();
+  dibujarHistorial();
+}
+
 function tic() {
   const midiendo = estado.camaraActiva && !estado.pausaAutomatica && estado.base && !estado.calibrando;
   if (!midiendo) {
@@ -741,6 +809,7 @@ function porcentajeBien() {
 }
 
 function actualizarPanel() {
+  el("btnTerminar").disabled = estado.segundosActivos < MINIMO_PARA_TERMINAR;
   el("puntaje").textContent = estado.segundosActivos ? `${porcentajeBien()}%` : "–";
   el("tiempo").textContent = formatearTiempo(estado.segundosActivos);
   el("alertas").textContent = estado.alertas;
@@ -915,6 +984,7 @@ el("distanciaMinima").addEventListener("change", () => {
 el("btnCamara").addEventListener("click", activarCamara);
 el("btnCalibrar").addEventListener("click", calibrar);
 el("btnPausar").addEventListener("click", alternarPausa);
+el("btnTerminar").addEventListener("click", terminarSesion);
 el("btnSiguiente").addEventListener("click", siguienteEjercicio);
 el("btnSaltar").addEventListener("click", cerrarPausa);
 el("notificaciones").addEventListener("change", pedirPermisoNotificaciones);
@@ -972,8 +1042,8 @@ iniciarSentado({
 });
 
 iniciarChat({
-  resumen: resumenSesion,
-  segundosActivos: () => estado.segundosActivos,
+  resumen: () => estado.segundosActivos || !estado.ultimaSesion ? resumenSesion() : estado.ultimaSesion.resumen,
+  segundosActivos: () => estado.segundosActivos || estado.ultimaSesion?.segundos || 0,
   irA: mostrarPestania
 });
 

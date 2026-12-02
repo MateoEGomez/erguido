@@ -4,7 +4,7 @@ const SDK = "https://esm.sh/@supabase/supabase-js@2";
 
 let cliente = null;
 let usuario = null;
-let guardando = false;
+let guardando = null;
 const oyentes = new Set();
 
 export function configurado() {
@@ -67,18 +67,21 @@ export async function cerrarSesion() {
   await api?.auth.signOut();
 }
 
-export async function guardarSesion(datos) {
+export async function guardarSesion(datos, { esperar = false } = {}) {
   const api = await listo;
+  if (esperar) {
+    await guardando;
+  }
   if (!api || !usuario || guardando || datos.segundos_activos < 30) {
     return false;
   }
-  guardando = true;
-  const { error } = await api.from("sesiones").upsert({
+  guardando = api.from("sesiones").upsert({
     ...datos,
     user_id: usuario.id,
     actualizada_en: new Date().toISOString()
-  });
-  guardando = false;
+  }).then(respuesta => respuesta, error => ({ error }));
+  const { error } = await guardando;
+  guardando = null;
   if (error) {
     console.warn("No se pudo guardar la sesión", error);
     return false;

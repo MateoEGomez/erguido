@@ -66,6 +66,7 @@
               <button id="btnPausar" class="btn" disabled>Pausar</button>
             </div>
             <button id="btnFlotante" class="btn ancho" disabled>Ventana flotante</button>
+            <button id="btnTerminar" class="btn ancho" disabled title="Se habilita a los 30 segundos de sesión">Terminar sesión</button>
           </div>
 
           <div id="estado" class="tarjeta estado gris">
@@ -401,6 +402,32 @@
       <p id="avisoSentadoTexto"></p>
     </div>
     <button id="btnAvisoSentado" class="btn chico">Entendido</button>
+  </div>
+
+  <div id="modalResumen" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="resumenTitulo">
+    <div class="modal-caja resumen-sesion">
+      <span class="etiqueta">Sesión terminada</span>
+      <h2 id="resumenTitulo">Así estuvo tu postura</h2>
+      <div id="resumenPuntaje" class="resumen-anillo"></div>
+      <p id="resumenComparacion" class="resumen-comparacion" aria-live="polite"></p>
+      <div class="resumen-datos">
+        <div><strong id="resumenTiempo"></strong><small>Tiempo activo</small></div>
+        <div><strong id="resumenAlertas"></strong><small>Correcciones</small></div>
+        <div><strong id="resumenPausas"></strong><small>Pausas activas</small></div>
+      </div>
+      <div class="resumen-bloque">
+        <span class="etiqueta">Lo que más apareció</span>
+        <p id="resumenProblema"></p>
+      </div>
+      <div class="resumen-bloque">
+        <span class="etiqueta">Para la próxima</span>
+        <p id="resumenConsejo"></p>
+      </div>
+      <div class="modal-botones">
+        <button id="btnResumenCerrar" class="btn primario">Listo</button>
+        <button id="btnResumenCoach" class="btn">Analizarla con el coach</button>
+      </div>
+    </div>
   </div>
 
   <div id="modalPausa" class="modal oculto">

@@ -10,6 +10,7 @@ App web que usa la cámara para detectar malas posturas frente a la computadora 
 - Calibra con tu postura correcta y compara contra ella: encorvado o cabeza adelantada, demasiado cerca de la pantalla, hombros desnivelados y cabeza inclinada.
 - Avisa solo si la mala postura se sostiene (3, 8 o 20 segundos) con alerta visual, sonido y notificación del sistema.
 - Silueta guía: cuando hay algo para corregir dibuja sobre el video tu postura calibrada, para que te acomodes hasta encajar. Se pone verde al lograrlo.
+- Resumen al terminar la sesión: puntaje, comparación con el promedio del último mes (con cuenta), problema principal y un consejo. Apaga la cámara y deja todo listo para otra sesión.
 - Muestra puntaje de sesión, tiempo por problema y línea de tiempo de los últimos 10 minutos.
 - Pausa activa cada 30 minutos (configurable): 3 minutos de caminata (o, para quien no puede caminar, 3 minutos de ejercicios sin levantarse) y 4 estiramientos guiados, siguiendo la recomendación de la Asociación Americana de Diabetes de interrumpir el tiempo sentado cada 30 minutos.
 - Avisos por horas sentado en el día (4, 6 y 8 horas), basados en el metaanálisis de Ekelund et al. (The Lancet, 2016), que asocia estar más de 8 horas diarias sentado con mayor mortalidad en personas poco activas.
