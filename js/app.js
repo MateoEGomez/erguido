@@ -4,7 +4,7 @@ import {
   FilesetResolver,
   DrawingUtils
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-import { PROBLEMAS, DISTANCIA_MINIMA, calcularMetricas, estimarDistancia, estimarDistanciaCara, suavizar, promediar, evaluar } from "./postura.js";
+import { PROBLEMAS, calcularMetricas, estimarDistancia, estimarDistanciaCara, suavizar, promediar, evaluar } from "./postura.js";
 import { pedirAnalisis } from "./coach.js";
 import { soportaFlotante, abrirFlotante } from "./flotante.js";
 
@@ -13,6 +13,7 @@ const MODELO_POSE = "https://storage.googleapis.com/mediapipe-models/pose_landma
 const MODELO_CARA = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 const CADA_CUADROS_CARA = 2;
 const CLAVE_STORAGE = "erguido_clave_ia";
+const DISTANCIA_STORAGE = "erguido_distancia_minima";
 const MAX_HISTORIAL = 600;
 const LECTURAS_DISTANCIA = 15;
 
@@ -73,7 +74,8 @@ function ajustes() {
     demora: parseInt(el("demora").value, 10) * 1000,
     intervaloPausa: parseInt(el("intervaloPausa").value, 10) * 60,
     sonido: el("sonido").checked,
-    notificaciones: el("notificaciones").checked
+    notificaciones: el("notificaciones").checked,
+    distanciaMinima: parseInt(el("distanciaMinima").value, 10)
   };
 }
 
@@ -250,8 +252,8 @@ function procesar(resultado) {
     if (estado.calibrando) {
       return;
     }
-    if (distanciaCara !== null && distanciaCara < DISTANCIA_MINIMA) {
-      mostrarEstado("rojo", "Demasiado cerca", `Estás a unos ${Math.round(distanciaCara)} cm. Alejate a 50–70 cm.`);
+    if (distanciaCara !== null && muyCerca(distanciaCara)) {
+      mostrarEstado("rojo", "Demasiado cerca", `Estás a unos ${Math.round(distanciaCara)} cm. Alejate a más de ${ajustes().distanciaMinima} cm.`);
       el("alerta").textContent = "Alejate de la pantalla: lo ideal es un brazo de distancia";
       el("alerta").classList.remove("oculto");
     } else {
@@ -274,7 +276,7 @@ function procesar(resultado) {
     return;
   }
 
-  estado.problemas = evaluar(estado.metricas, estado.base, ajustes().sensibilidad, estado.problemas.includes("cerca"));
+  estado.problemas = evaluar(estado.metricas, estado.base, ajustes().sensibilidad, ajustes().distanciaMinima, estado.problemas.includes("cerca"));
   actualizarAlertas();
 }
 
@@ -381,6 +383,11 @@ function filtrarDistancia(centimetros) {
   return estado.distanciaFiltrada;
 }
 
+function muyCerca(centimetros) {
+  const minima = ajustes().distanciaMinima;
+  return minima > 0 && centimetros < minima;
+}
+
 function mostrarDistancia(centimetros) {
   const etiqueta = el("distancia");
   if (centimetros === null) {
@@ -393,8 +400,14 @@ function mostrarDistancia(centimetros) {
     return;
   }
   estado.ultimaDistanciaMostrada = ahora;
-  etiqueta.className = centimetros < DISTANCIA_MINIMA ? "distancia mal" : "distancia bien";
-  etiqueta.textContent = `Distancia a la pantalla: ~${Math.round(centimetros)} cm (ideal 50–70)`;
+  const minima = ajustes().distanciaMinima;
+  if (minima === 0) {
+    etiqueta.className = "distancia";
+    etiqueta.textContent = `Distancia a la pantalla: ~${Math.round(centimetros)} cm`;
+    return;
+  }
+  etiqueta.className = muyCerca(centimetros) ? "distancia mal" : "distancia bien";
+  etiqueta.textContent = `Distancia a la pantalla: ~${Math.round(centimetros)} cm (mín. ${minima})`;
 }
 
 function mostrarEstado(color, titulo, detalle) {
@@ -487,8 +500,8 @@ function terminarCalibracion() {
   estado.base = promediar(estado.muestras);
   estado.metricas = { ...estado.base };
   el("btnCalibrar").textContent = "Recalibrar";
-  if (estado.base.distanciaCm < DISTANCIA_MINIMA) {
-    mostrarEstado("amarillo", "Calibraste muy cerca", `Estabas a unos ${Math.round(estado.base.distanciaCm)} cm. Alejate a 50–70 cm y tocá "Recalibrar".`);
+  if (muyCerca(estado.base.distanciaCm)) {
+    mostrarEstado("amarillo", "Calibraste muy cerca", `Estabas a unos ${Math.round(estado.base.distanciaCm)} cm. Alejate a más de ${ajustes().distanciaMinima} cm o bajá la distancia mínima en Ajustes, y tocá "Recalibrar".`);
     return;
   }
   mostrarEstado("verde", "Buena postura", "Calibración lista. Te aviso si te desarmás.");
@@ -693,6 +706,15 @@ async function pedirPermisoNotificaciones() {
     await Notification.requestPermission();
   }
 }
+
+const distanciaGuardada = localStorage.getItem(DISTANCIA_STORAGE);
+if (distanciaGuardada !== null) {
+  el("distanciaMinima").value = distanciaGuardada;
+}
+el("distanciaMinima").addEventListener("change", () => {
+  localStorage.setItem(DISTANCIA_STORAGE, el("distanciaMinima").value);
+  estado.ultimaDistanciaMostrada = 0;
+});
 
 if (localStorage.getItem(CLAVE_STORAGE)) {
   el("claveIA").placeholder = "API key guardada ✓";

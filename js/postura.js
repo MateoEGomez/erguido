@@ -6,7 +6,6 @@ const OREJA_DER = 8;
 const HOMBRO_IZQ = 11;
 const HOMBRO_DER = 12;
 
-export const DISTANCIA_MINIMA = 45;
 const DISTANCIA_OJOS_CM = 6.3;
 const CAMPO_VISION_GRADOS = 62;
 
@@ -52,7 +51,7 @@ export const PROBLEMAS = {
   },
   cerca: {
     titulo: "Muy cerca de la pantalla",
-    consejo: "Alejate de la pantalla: lo ideal es 50–70 cm, un brazo de distancia"
+    consejo: "Alejate de la pantalla: lo recomendado es un brazo de distancia"
   },
   hombros: {
     titulo: "Hombros desnivelados",
@@ -136,7 +135,7 @@ export function promediar(muestras) {
   return resultado;
 }
 
-export function evaluar(actual, base, sensibilidad, cercaAntes = false) {
+export function evaluar(actual, base, sensibilidad, distanciaMinima, cercaAntes = false) {
   const problemas = [];
 
   const caidaCuello = actual.cuello < base.cuello * (1 - 0.15 / sensibilidad);
@@ -146,8 +145,9 @@ export function evaluar(actual, base, sensibilidad, cercaAntes = false) {
   }
 
   const masGrandeQueBase = actual.anchoHombros > base.anchoHombros * (1 + 0.18 / sensibilidad);
-  const limiteDistancia = cercaAntes ? DISTANCIA_MINIMA + 3 : DISTANCIA_MINIMA;
-  if (masGrandeQueBase || actual.distanciaCm < limiteDistancia) {
+  const limiteDistancia = cercaAntes ? distanciaMinima + 3 : distanciaMinima;
+  const debajoDelMinimo = distanciaMinima > 0 && actual.distanciaCm < limiteDistancia;
+  if (masGrandeQueBase || debajoDelMinimo) {
     problemas.push("cerca");
   }
 
