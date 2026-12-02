@@ -11,7 +11,7 @@ App web que usa la cámara para detectar malas posturas frente a la computadora 
 - Muestra puntaje de sesión, tiempo por problema y línea de tiempo de los últimos 10 minutos.
 - Pausa activa cada 30 minutos (configurable): 3 minutos de caminata (o, para quien no puede caminar, 3 minutos de ejercicios sin levantarse) y 4 estiramientos guiados, siguiendo la recomendación de la Asociación Americana de Diabetes de interrumpir el tiempo sentado cada 30 minutos.
 - Avisos por horas sentado en el día (4, 6 y 8 horas), basados en el metaanálisis de Ekelund et al. (The Lancet, 2016), que asocia estar más de 8 horas diarias sentado con mayor mortalidad en personas poco activas.
-- Ventana flotante (Chrome y Edge de escritorio): una mini ventana siempre visible con la cámara, el estado y las alertas mientras trabajás en otras apps.
+- Ventana flotante (Chrome y Edge de escritorio): una mini ventana siempre visible con la cámara, el estado y las alertas. Se abre sola al cambiar de pestaña (Chrome 120 o más nuevo, usando la función de picture-in-picture automático para apps con cámara) y se cierra al volver. Para pasar a otra app hay un botón para abrirla a mano.
 - Coach IA (Gemini): analiza las estadísticas de la sesión y arma una rutina personalizada.
 - Análisis de escritorio: subís una foto de tu puesto de trabajo y la IA evalúa monitor, silla, teclado, luz y postura, con los cambios ordenados por impacto.
 

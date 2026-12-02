@@ -65,7 +65,7 @@
               <button id="btnCalibrar" class="btn" disabled>Calibrar postura</button>
               <button id="btnPausar" class="btn" disabled>Pausar</button>
             </div>
-            <button id="btnFlotante" class="btn ancho" disabled>Ventana flotante</button>
+            <button id="btnFlotante" class="btn ancho" disabled title="Se abre sola al cambiar de pestaña; usá este botón si vas a otra app">Abrir ventana flotante</button>
           </div>
 
           <div id="estado" class="tarjeta estado gris">
@@ -340,6 +340,10 @@
           <label class="campo interruptor">
             <span>Avisos por horas sentado<small>Al llegar a 4, 6 y 8 horas en el día</small></span>
             <input type="checkbox" id="avisosSentado" checked>
+          </label>
+          <label class="campo interruptor">
+            <span>Ventana flotante automática<small>Se abre sola al cambiar de pestaña en Chrome</small></span>
+            <input type="checkbox" id="flotanteAuto" checked>
           </label>
           <div class="campo">
             <span>Cuestionario inicial<small>Volvé a responderlo si cambió tu forma de trabajar</small></span>

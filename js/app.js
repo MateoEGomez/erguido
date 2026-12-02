@@ -495,9 +495,26 @@ async function alternarFlotante() {
   }
 }
 
+function abrirFlotanteAutomatica() {
+  if (estado.camaraActiva && !estado.flotante && el("flotanteAuto").checked) {
+    alternarFlotante();
+  }
+}
+
+function registrarFlotanteAutomatica() {
+  if (!soportaFlotante() || !("mediaSession" in navigator)) {
+    return;
+  }
+  try {
+    navigator.mediaSession.setActionHandler("enterpictureinpicture", abrirFlotanteAutomatica);
+  } catch {
+    el("flotanteAuto").closest(".campo").classList.add("oculto");
+  }
+}
+
 function cerrarFlotante() {
   estado.flotante = null;
-  el("btnFlotante").textContent = "Ventana flotante";
+  el("btnFlotante").textContent = "Abrir ventana flotante";
   el("cartel").classList.add("oculto");
   estado.generacion++;
   bucle();
@@ -847,7 +864,10 @@ iniciarChat({
   irA: mostrarPestania
 });
 
-if (!soportaFlotante()) {
+if (soportaFlotante()) {
+  registrarFlotanteAutomatica();
+} else {
   el("btnFlotante").title = "La ventana flotante está disponible en Chrome y Edge de escritorio";
   el("btnFlotante").classList.add("oculto");
+  el("flotanteAuto").closest(".campo").classList.add("oculto");
 }
