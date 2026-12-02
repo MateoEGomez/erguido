@@ -5,6 +5,7 @@ import {
   DrawingUtils
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 import { PROBLEMAS, calcularMetricas, estimarDistancia, estimarDistanciaCara, suavizar, promediar, evaluar, manoLevantada } from "./postura.js";
+import { crearSilueta, dibujarSilueta, ubicarHombros } from "./silueta.js";
 import "./panelIA.js";
 import { leerPerfil } from "./preferencias.js";
 import "./cuestionario.js";
@@ -27,7 +28,8 @@ const COLORES = {
   aviso: "#fbbf24",
   mal: "#f87171",
   ausente: "#2a2540",
-  iris: "#c4b5fd"
+  iris: "#c4b5fd",
+  guia: "#c4b5fd"
 };
 const LECTURAS_DISTANCIA = 15;
 
@@ -72,6 +74,8 @@ const historialCtx = historialCanvas.getContext("2d");
 
 const AUSENCIA_PARA_PAUSAR = 30000;
 const MANO_PARA_REANUDAR = 1000;
+const ESPERA_SILUETA = 1000;
+const DURACION_SILUETA_VERDE = 1500;
 const MENSAJES_PAUSA = {
   ausencia: {
     titulo: "Sesión en pausa",
@@ -99,6 +103,11 @@ const estado = {
   base: null,
   calibrando: false,
   muestras: [],
+  cuadrosCalibracion: [],
+  silueta: null,
+  anclaSilueta: null,
+  siluetaVisible: false,
+  siluetaVerdeHasta: 0,
   problemas: [],
   presente: false,
   inicioProblema: null,
@@ -311,6 +320,7 @@ function procesar(resultado) {
     estado.presente = false;
     estado.metricas = null;
     estado.inicioProblema = null;
+    ocultarSilueta();
     salirDeAlerta();
     const distanciaCara = filtrarDistancia(estado.distanciaCara ?? (puntos ? estimarDistancia(puntos, lienzo.width, lienzo.height) : null));
     mostrarDistancia(distanciaCara);
@@ -342,6 +352,7 @@ function procesar(resultado) {
 
   if (estado.calibrando) {
     estado.muestras.push(nuevas);
+    estado.cuadrosCalibracion.push(puntos);
     return;
   }
   if (!estado.base) {
@@ -350,6 +361,37 @@ function procesar(resultado) {
 
   estado.problemas = evaluar(estado.metricas, estado.base, ajustes().sensibilidad, ajustes().distanciaMinima, estado.problemas.includes("cerca"));
   actualizarAlertas();
+  mostrarSilueta(puntos);
+}
+
+function ocultarSilueta() {
+  estado.anclaSilueta = null;
+  estado.siluetaVisible = false;
+  estado.siluetaVerdeHasta = 0;
+}
+
+function mostrarSilueta(puntos) {
+  const ahora = performance.now();
+  const hombros = ubicarHombros(puntos, lienzo.width, lienzo.height);
+  estado.anclaSilueta = suavizar(estado.anclaSilueta, hombros);
+
+  if (estado.problemas.length) {
+    estado.siluetaVisible = estado.siluetaVisible || ahora - estado.inicioProblema >= ESPERA_SILUETA;
+    estado.siluetaVerdeHasta = 0;
+  } else if (estado.siluetaVisible) {
+    estado.siluetaVisible = false;
+    estado.siluetaVerdeHasta = ahora + DURACION_SILUETA_VERDE;
+  }
+
+  const corregida = ahora < estado.siluetaVerdeHasta;
+  if (!estado.siluetaVisible && !corregida) {
+    return;
+  }
+  const minima = ajustes().distanciaMinima;
+  const escala = minima > 0 ? Math.min(1, estado.base.distanciaCm / minima) : 1;
+  dibujarSilueta(ctx, estado.silueta, estado.anclaSilueta, escala, corregida
+    ? { color: COLORES.bien, relleno: "rgba(52, 211, 153, 0.22)", punteada: false }
+    : { color: COLORES.guia, relleno: "rgba(196, 181, 253, 0.12)", punteada: true });
 }
 
 function dibujar(puntos) {
@@ -548,6 +590,7 @@ function calibrar() {
   estado.ausenteDesde = null;
   estado.calibrando = true;
   estado.base = null;
+  ocultarSilueta();
   salirDeAlerta();
   const cuenta = el("cuentaCalibracion");
   cuenta.classList.remove("oculto");
@@ -564,6 +607,7 @@ function calibrar() {
     clearInterval(intervalo);
     cuenta.textContent = "Midiendo...";
     estado.muestras = [];
+    estado.cuadrosCalibracion = [];
     setTimeout(terminarCalibracion, 2000);
   }, 1000);
 }
@@ -576,6 +620,8 @@ function terminarCalibracion() {
     return;
   }
   estado.base = promediar(estado.muestras);
+  estado.silueta = crearSilueta(estado.cuadrosCalibracion, lienzo.width, lienzo.height);
+  estado.cuadrosCalibracion = [];
   if (!estado.idSesion) {
     estado.idSesion = crypto.randomUUID();
     estado.inicioSesion = new Date().toISOString();
@@ -594,6 +640,7 @@ function entrarPausa(motivo) {
   estado.motivoPausa = motivo;
   estado.manoDesde = null;
   estado.inicioProblema = null;
+  ocultarSilueta();
   salirDeAlerta();
   if (estado.idSesion) {
     guardarSesion(datosSesion());
