@@ -262,7 +262,14 @@
         <div class="tarjeta">
           <span class="etiqueta">Postura correcta por día · últimos 14 días</span>
           <canvas id="graficoProgreso" class="grafico-progreso"></canvas>
-          <p class="leyenda-grafico"><i class="punto bien"></i>75% o más <i class="punto medio"></i>50–74% <i class="punto mal"></i>Menos de 50% <i class="linea-meta"></i>Tu objetivo</p>
+          <p class="leyenda-grafico"><i class="punto bien"></i>75% o más <i class="punto medio"></i>50–74% <i class="punto mal"></i>Menos de 50% <span class="leyenda-meta"><i class="linea-meta"></i>Tu objetivo</span></p>
+        </div>
+
+        <div class="tarjeta">
+          <span class="etiqueta">Tu postura según la hora · 30 días</span>
+          <p id="horariosTexto" class="horarios-texto"></p>
+          <ul id="horariosGrafico" class="horarios-grafico oculto"></ul>
+          <p id="horariosAyuda" class="ayuda oculto">Cada barra es una hora del día. En gris, las horas con menos de 10 minutos de uso.</p>
         </div>
 
         <div class="grilla-dos">

@@ -1641,11 +1641,64 @@ input[type="email"]::placeholder {
   outline-offset: 2px;
 }
 
+.leyenda-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .linea-meta {
   width: 18px;
   margin-left: 8px;
   border-top: 2px dashed var(--violeta-palido);
 }
+
+.horarios-texto {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--suave);
+}
+
+.horarios-texto.bien { color: var(--verde); }
+.horarios-texto.aviso { color: var(--amarillo); }
+
+.horarios-grafico {
+  list-style: none;
+  display: flex;
+  gap: 6px;
+}
+
+.horarios-grafico li {
+  flex: 1;
+  max-width: 56px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--suave);
+  font-size: 12px;
+}
+
+.horario-espacio {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  height: 110px;
+  border-radius: 6px;
+  background: var(--superficie-2);
+  overflow: hidden;
+}
+
+.horario-espacio i {
+  width: 100%;
+  border-radius: 6px 6px 0 0;
+  background: var(--borde-fuerte);
+}
+
+.horarios-grafico .bien i { background: var(--verde); }
+.horarios-grafico .mejorable i { background: var(--amarillo); }
+.horarios-grafico .mal i { background: var(--rojo); }
 
 .grafico-progreso {
   width: 100%;
@@ -1871,6 +1924,14 @@ input[type="email"]::placeholder {
 }
 
 @media (max-width: 560px) {
+  .horarios-grafico {
+    gap: 2px;
+  }
+
+  .horarios-grafico li {
+    font-size: 10px;
+  }
+
   .kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

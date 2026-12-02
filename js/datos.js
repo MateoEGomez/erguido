@@ -106,7 +106,7 @@ export async function leerSesiones(desde) {
   const api = await listo;
   const { data, error } = await api
     .from("sesiones")
-    .select("id, iniciada_en, segundos_activos, segundos_bien, alertas, pausas, distancia_promedio_cm, segundos_por_problema")
+    .select("id, iniciada_en, segundos_activos, segundos_bien, alertas, pausas, distancia_promedio_cm, segundos_por_problema, por_hora")
     .gte("iniciada_en", desde)
     .order("iniciada_en", { ascending: false });
   if (error) {

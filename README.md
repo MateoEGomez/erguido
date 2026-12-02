@@ -12,6 +12,7 @@ App web que usa la cámara para detectar malas posturas frente a la computadora 
 - Silueta guía: cuando hay algo para corregir dibuja sobre el video tu postura calibrada, para que te acomodes hasta encajar. Se pone verde al lograrlo.
 - Resumen al terminar la sesión: puntaje, comparación con el promedio del último mes (con cuenta), problema principal y un consejo. Apaga la cámara y deja todo listo para otra sesión.
 - Objetivo diario y racha (con cuenta): se elige la meta en Ajustes (60 a 90%, 70% de fábrica) y Progreso muestra cómo va el día, los últimos 7 y los días seguidos cumplidos. Un día cuenta con 10 minutos de uso o más, y los fines de semana sin uso no cortan la racha.
+- Patrones por horario (con cuenta): guarda la postura de cada hora y, con al menos 3 días de datos, avisa a partir de qué hora empeora y qué problema aparece más.
 - Muestra puntaje de sesión, tiempo por problema y línea de tiempo de los últimos 10 minutos.
 - Pausa activa cada 30 minutos (configurable): 3 minutos de caminata (o, para quien no puede caminar, 3 minutos de ejercicios sin levantarse) y 4 estiramientos guiados, siguiendo la recomendación de la Asociación Americana de Diabetes de interrumpir el tiempo sentado cada 30 minutos.
 - Avisos por horas sentado en el día (4, 6 y 8 horas), basados en el metaanálisis de Ekelund et al. (The Lancet, 2016), que asocia estar más de 8 horas diarias sentado con mayor mortalidad en personas poco activas.

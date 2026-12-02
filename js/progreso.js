@@ -1,6 +1,7 @@
 import { alCambiarUsuario, enviarLink, cerrarSesion, leerSesiones, leerAnalisis } from "./datos.js";
 import { PROBLEMAS } from "./postura.js";
 import { DIAS_RACHA, claveDia, metaDiaria, calcularObjetivo, describirHoy, textoRacha } from "./objetivo.js";
+import { DIAS_PATRON, analizarHorarios } from "./horarios.js";
 
 const DIAS_GRAFICO = 14;
 const DIA_MS = 86400000;
@@ -186,6 +187,31 @@ function mostrarObjetivo(sesiones) {
   });
 }
 
+function mostrarHorarios(sesiones) {
+  const { horas, tipo, texto } = analizarHorarios(sesiones);
+  el("horariosTexto").className = `horarios-texto ${tipo}`.trim();
+  el("horariosTexto").textContent = texto;
+
+  const grafico = el("horariosGrafico");
+  grafico.innerHTML = "";
+  grafico.classList.toggle("oculto", !horas.length);
+  el("horariosAyuda").classList.toggle("oculto", !horas.length);
+  for (const { hora, activos, valor, suficiente } of horas) {
+    const columna = crear("li", suficiente ? nivel(valor) : "poco");
+    columna.title = valor === null
+      ? `${hora} h: sin uso`
+      : `${hora} h: ${valor}% de postura correcta en ${formatearMinutos(activos)}${suficiente ? "" : " (pocos datos)"}`;
+    columna.setAttribute("aria-label", columna.title);
+    const espacio = crear("div", "horario-espacio");
+    const barra = crear("i");
+    barra.style.height = `${valor || 0}%`;
+    espacio.appendChild(barra);
+    columna.appendChild(espacio);
+    columna.appendChild(crear("small", "", hora));
+    grafico.appendChild(columna);
+  }
+}
+
 function mostrarProblemas(sesiones) {
   const lista = el("listaProblemas");
   lista.innerHTML = "";
@@ -276,6 +302,8 @@ async function cargar() {
 
   ultimasSesiones = todas;
   mostrarObjetivo(todas);
+  const inicioPatron = Date.now() - DIAS_PATRON * DIA_MS;
+  mostrarHorarios(todas.filter(s => new Date(s.iniciada_en).getTime() >= inicioPatron));
 
   const inicio = Date.now() - DIAS_GRAFICO * DIA_MS;
   const sesiones = todas.filter(s => new Date(s.iniciada_en).getTime() >= inicio);
