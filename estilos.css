@@ -797,6 +797,7 @@ body:not([data-pestania="camara"]) .cuenta {
   background: var(--superficie-3);
   border: 1px solid var(--borde);
   border-top-left-radius: 6px;
+}
 
 .estado-ia {
   font-size: 13px;
@@ -1059,45 +1060,6 @@ body:not([data-pestania="camara"]) .cuenta {
   gap: 4px;
 }
 
-.progreso {
-  margin-top: 14px;
-}
-
-.progreso > div {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.progreso-usuario {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  flex-wrap: wrap;
-}
-
-.progreso-resumen {
-  font-size: 14px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--verde-claro);
-}
-
-.grafico-progreso {
-  width: 100%;
-  height: 140px;
-  display: block;
-}
-
-input[type="email"] {
-  border: 1px solid var(--borde);
-  border-radius: 8px;
-  padding: 7px 10px;
-  font-size: 14px;
-  background: #fff;
-}
 
 /* ---------- Vista Ajustes ---------- */
 .ajustes-grilla {
@@ -1138,7 +1100,8 @@ label {
 }
 
 select,
-input[type="password"] {
+input[type="password"],
+input[type="email"] {
   border: 1px solid var(--borde-fuerte);
   border-radius: var(--radio-chico);
   padding: 9px 12px;
@@ -1160,7 +1123,8 @@ select {
 }
 
 select:hover,
-input[type="password"]:hover {
+input[type="password"]:hover,
+input[type="email"]:hover {
   border-color: var(--violeta);
 }
 
@@ -1169,7 +1133,8 @@ select option {
   color: var(--texto);
 }
 
-input[type="password"]::placeholder {
+input[type="password"]::placeholder,
+input[type="email"]::placeholder {
   color: var(--tenue);
 }
 
@@ -1282,6 +1247,208 @@ input[type="password"]::placeholder {
 }
 
 /* ---------- Responsive ---------- */
+/* ---------- Progreso ---------- */
+.aviso-cuenta {
+  margin-bottom: 14px;
+  padding: 10px 16px;
+  border-radius: var(--radio-chico);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  background: var(--amarillo-claro);
+  color: var(--amarillo);
+  font-size: 14px;
+}
+
+.aviso-cuenta.conectado {
+  border-color: rgba(52, 211, 153, 0.3);
+  background: var(--verde-claro);
+  color: var(--verde);
+}
+
+.aviso-cuenta a {
+  color: inherit;
+  font-weight: 700;
+}
+
+.vista-centrada {
+  max-width: 520px;
+  margin: 24px auto;
+}
+
+.progreso-datos:not(.oculto) {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.progreso-usuario {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--suave);
+  flex-wrap: wrap;
+}
+
+.progreso-usuario strong {
+  color: var(--texto);
+}
+
+.kpis.kpis-progreso {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 0;
+}
+
+.kpi strong.sube { color: var(--verde); }
+.kpi strong.baja { color: var(--rojo); }
+
+.progreso-resumen {
+  font-size: 15px;
+  padding: 14px 16px;
+  border-radius: var(--radio);
+  border: 1px solid rgba(52, 211, 153, 0.25);
+  background: var(--verde-claro);
+}
+
+.grafico-progreso {
+  width: 100%;
+  height: 220px;
+  display: block;
+}
+
+.leyenda-grafico {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--suave);
+  flex-wrap: wrap;
+}
+
+.leyenda-grafico .punto {
+  margin-left: 8px;
+}
+
+.punto.medio { background: var(--amarillo); }
+
+.grilla-dos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.lista-problemas,
+.lista-analisis {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.problema-titulo {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.problema-valor {
+  color: var(--suave);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.barra-problema {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--superficie-3);
+  overflow: hidden;
+}
+
+.barra-relleno {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--violeta), var(--violeta-claro));
+}
+
+.lista-analisis li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.lista-analisis p {
+  color: var(--suave);
+  font-size: 13px;
+  margin-top: 2px;
+}
+
+.insignia-puntaje {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-weight: 800;
+  color: #0b0a10;
+}
+
+.insignia-puntaje.bien { background: var(--verde); }
+.insignia-puntaje.mejorable { background: var(--amarillo); }
+.insignia-puntaje.mal { background: var(--rojo); }
+
+.vacio {
+  color: var(--suave);
+  font-size: 14px;
+}
+
+.vacio a {
+  color: var(--violeta-claro);
+  font-weight: 600;
+}
+
+.tabla-contenedor {
+  overflow-x: auto;
+}
+
+.tabla-sesiones {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabla-sesiones th {
+  text-align: left;
+  font-size: 12px;
+  color: var(--suave);
+  font-weight: 600;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--borde);
+}
+
+.tabla-sesiones td {
+  padding: 10px;
+  border-bottom: 1px solid var(--borde);
+  white-space: nowrap;
+}
+
+.tabla-sesiones tr:last-child td {
+  border-bottom: none;
+}
+
+@media (max-width: 960px) {
+  .kpis.kpis-progreso {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .grilla-dos {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 1200px) {
   .kpis {
     grid-template-columns: repeat(3, minmax(0, 1fr));

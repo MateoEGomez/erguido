@@ -43,7 +43,7 @@ Si Gemini está saturado (503) la app reintenta y cambia de modelo sola.
 
 ## Historial de progreso (Supabase)
 
-Cada usuario entra con su email (link mágico, sin contraseña) y la app guarda sus sesiones cada 30 segundos de uso y sus análisis de escritorio. La sección "Mi progreso" muestra la postura correcta de los últimos 14 días y la compara con la semana anterior.
+Cada usuario entra con su email (link mágico, sin contraseña) y la app guarda sus sesiones cada 30 segundos de uso y sus análisis de escritorio. La pestaña "Progreso" muestra la postura correcta de los últimos 7 días comparada con la semana anterior, un gráfico de los últimos 14 días, los problemas más frecuentes, el historial de análisis de escritorio y las últimas sesiones. En la pestaña Cámara, un aviso indica si el progreso se está guardando.
 
 Para conectarlo:
 

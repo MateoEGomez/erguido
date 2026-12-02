@@ -142,21 +142,16 @@ const MAX_TURNOS_CHAT = 20;
  * @param {Array<{rol: "usuario"|"coach", texto: string}>} historial conversación completa, el último es el mensaje nuevo
  * @param {object} resumen estadísticas actuales de la sesión (solo números)
  */
-export async function conversar(clave, historial, resumen, alAvisar) {
+export async function conversar(historial, resumen, alAvisar) {
   const contexto = `${INSTRUCCIONES}
 Respondé lo que te pregunten sobre postura, ergonomía, pausas y bienestar frente a la computadora. Si te preguntan algo fuera de ese tema, redirigí la charla con amabilidad.
 Estas son las estadísticas actuales de la sesión de la persona (pueden estar en cero si todavía no calibró):
 ${JSON.stringify(resumen)}`;
 
-  const contents = historial.slice(-MAX_TURNOS_CHAT).map(m => ({
-    role: m.rol === "usuario" ? "user" : "model",
-    parts: [{ text: m.texto }]
-  }));
-
-  const texto = await llamarGemini(clave, {
-    systemInstruction: { parts: [{ text: contexto }] },
-    contents,
-    generationConfig: { temperature: 0.7 }
+  const texto = await generar("coach", {
+    sistema: contexto,
+    mensajes: historial.slice(-MAX_TURNOS_CHAT),
+    temperatura: 0.7
   }, alAvisar);
   return limpiar(texto);
 }

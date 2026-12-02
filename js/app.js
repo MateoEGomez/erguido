@@ -5,9 +5,10 @@ import {
   DrawingUtils
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 import { PROBLEMAS, calcularMetricas, estimarDistancia, estimarDistanciaCara, suavizar, promediar, evaluar } from "./postura.js";
-import { pedirAnalisis, proveedorActual, datosProveedor, PROVEEDORES } from "./coach.js";
 import "./panelIA.js";
-import { guardarSesion } from "./progreso.js";
+import { guardarSesion } from "./datos.js";
+import "./cuenta.js";
+import "./progreso.js";
 import { soportaFlotante, abrirFlotante } from "./flotante.js";
 import { iniciarChat } from "./chat.js";
 
@@ -712,44 +713,6 @@ function resumenSesion() {
   };
 }
 
-function guardarClave() {
-  const clave = el("claveIA").value.trim();
-  if (!clave) {
-    return;
-  }
-  localStorage.setItem(CLAVE_STORAGE, clave);
-  el("claveIA").value = "";
-  el("claveIA").placeholder = "API key guardada ✓";
-}
-
-async function consultarCoach() {
-  const salida = el("respuestaCoach");
-  const proveedor = proveedorActual();
-  if (!datosProveedor(proveedor).clave) {
-    salida.classList.remove("cargando");
-    salida.textContent = `Primero cargá y guardá tu API key de ${PROVEEDORES[proveedor].nombre}.`;
-    return;
-  }
-  if (estado.segundosActivos < 30) {
-    salida.classList.remove("cargando");
-    salida.textContent = "Necesito al menos 30 segundos de sesión calibrada para analizar algo.";
-    return;
-  }
-
-  const boton = el("btnCoach");
-  boton.disabled = true;
-  salida.classList.add("cargando");
-  salida.textContent = "El coach está analizando tu sesión...";
-  try {
-    salida.textContent = await pedirAnalisis(resumenSesion(), aviso => salida.textContent = aviso);
-  } catch (error) {
-    salida.textContent = error.message;
-  } finally {
-    salida.classList.remove("cargando");
-    boton.disabled = false;
-  }
-}
-
 async function pedirPermisoNotificaciones() {
   if (el("notificaciones").checked && "Notification" in window && Notification.permission === "default") {
     await Notification.requestPermission();
@@ -770,8 +733,6 @@ el("btnCalibrar").addEventListener("click", calibrar);
 el("btnPausar").addEventListener("click", alternarPausa);
 el("btnSiguiente").addEventListener("click", siguienteEjercicio);
 el("btnSaltar").addEventListener("click", cerrarPausa);
-el("btnGuardarClave").addEventListener("click", guardarClave);
-el("btnCoach").addEventListener("click", consultarCoach);
 el("notificaciones").addEventListener("change", pedirPermisoNotificaciones);
 el("btnFlotante").addEventListener("click", alternarFlotante);
 window.addEventListener("resize", dibujarHistorial);
@@ -801,6 +762,13 @@ function mostrarPestania(nombre) {
 
 document.querySelectorAll(".pestania").forEach(boton => {
   boton.addEventListener("click", () => mostrarPestania(boton.dataset.pestania));
+});
+document.addEventListener("click", evento => {
+  const enlace = evento.target.closest("[data-ir]");
+  if (enlace) {
+    evento.preventDefault();
+    mostrarPestania(enlace.dataset.ir);
+  }
 });
 el("videoCaja").addEventListener("click", () => {
   if (document.body.dataset.pestania !== "camara") {
