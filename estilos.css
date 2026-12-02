@@ -1559,6 +1559,94 @@ input[type="email"]::placeholder {
   background: var(--verde-claro);
 }
 
+.tarjeta.objetivo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 32px;
+}
+
+.objetivo-hoy,
+.objetivo-racha {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.objetivo-meta {
+  font-size: 13px;
+  color: var(--violeta-palido);
+}
+
+.objetivo-barra {
+  position: relative;
+  padding: 4px 0;
+}
+
+.objetivo-barra b {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--violeta-palido);
+  transform: translateX(-50%);
+}
+
+.sentado-barra i.cumplido { background: var(--verde); }
+
+.objetivo-semana {
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  max-width: 340px;
+}
+
+.objetivo-semana li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: var(--suave);
+  font-size: 12px;
+}
+
+.objetivo-semana i {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--borde-fuerte);
+  background: var(--superficie-2);
+  font-style: normal;
+  font-weight: 700;
+}
+
+.objetivo-semana .cumplido i {
+  background: var(--verde);
+  border-color: var(--verde);
+  color: #0b0a10;
+}
+
+.objetivo-semana .no-cumplido i {
+  background: var(--rojo-claro);
+  border-color: var(--rojo);
+  color: var(--rojo);
+}
+
+.objetivo-semana .hoy i {
+  outline: 2px solid var(--violeta);
+  outline-offset: 2px;
+}
+
+.linea-meta {
+  width: 18px;
+  margin-left: 8px;
+  border-top: 2px dashed var(--violeta-palido);
+}
+
 .grafico-progreso {
   width: 100%;
   height: 220px;
@@ -1693,7 +1781,8 @@ input[type="email"]::placeholder {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .grilla-dos {
+  .grilla-dos,
+  .tarjeta.objetivo {
     grid-template-columns: 1fr;
   }
 }

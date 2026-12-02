@@ -1,5 +1,6 @@
 import { guardarSesion, leerSesiones, usuarioActual } from "./datos.js";
 import { PROBLEMAS } from "./postura.js";
+import { DIAS_RACHA, metaDiaria, calcularObjetivo, describirHoy, textoRacha } from "./objetivo.js";
 
 const DIAS_PROMEDIO = 30;
 const DIA_MS = 86400000;
@@ -37,6 +38,13 @@ function mostrarComparacion(texto, clase = "") {
   el("resumenComparacion").textContent = texto;
 }
 
+function mostrarObjetivo(sesiones) {
+  const objetivo = calcularObjetivo(sesiones, metaDiaria());
+  const racha = objetivo.racha ? ` Racha: ${textoRacha(objetivo.racha)}.` : "";
+  el("resumenObjetivo").textContent = describirHoy(objetivo) + racha;
+  el("resumenObjetivoBloque").classList.remove("oculto");
+}
+
 async function comparar(datos, puntaje) {
   if (!usuarioActual()) {
     mostrarComparacion("Esta sesión no se guardó. Iniciá sesión en Progreso para guardar las próximas y compararlas con tu promedio.");
@@ -48,8 +56,10 @@ async function comparar(datos, puntaje) {
     return;
   }
   try {
-    const sesiones = await leerSesiones(new Date(Date.now() - DIAS_PROMEDIO * DIA_MS).toISOString());
-    const anteriores = sesiones.filter(sesion => sesion.id !== datos.id);
+    const sesiones = await leerSesiones(new Date(Date.now() - DIAS_RACHA * DIA_MS).toISOString());
+    mostrarObjetivo(sesiones);
+    const inicio = Date.now() - DIAS_PROMEDIO * DIA_MS;
+    const anteriores = sesiones.filter(sesion => sesion.id !== datos.id && new Date(sesion.iniciada_en).getTime() >= inicio);
     const activos = anteriores.reduce((suma, sesion) => suma + sesion.segundos_activos, 0);
     if (!activos) {
       mostrarComparacion("Es tu primera sesión guardada: la próxima ya vas a poder compararla.");
@@ -90,6 +100,7 @@ export function mostrarResumen(datos) {
     : "No hubo nada para corregir. ¡Excelente!";
   el("resumenConsejo").textContent = principal ? CONSEJOS[principal[0]] : CONSEJO_SIN_PROBLEMAS;
 
+  el("resumenObjetivoBloque").classList.add("oculto");
   el("modalResumen").classList.remove("oculto");
   el("btnResumenCerrar").focus();
   return comparar(datos, puntaje);

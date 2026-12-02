@@ -238,10 +238,31 @@
 
         <p id="progresoResumen" class="progreso-resumen"></p>
 
+        <div class="tarjeta objetivo">
+          <div class="objetivo-hoy">
+            <div class="tarjeta-encabezado">
+              <span class="etiqueta">Objetivo de hoy</span>
+              <span id="objetivoMeta" class="objetivo-meta"></span>
+            </div>
+            <strong id="objetivoHoy" class="sentado-valor">–</strong>
+            <div class="objetivo-barra">
+              <div class="sentado-barra"><i id="objetivoBarra"></i></div>
+              <b id="objetivoMarca"></b>
+            </div>
+            <p id="objetivoTexto" class="ayuda"></p>
+          </div>
+          <div class="objetivo-racha">
+            <span class="etiqueta">Racha</span>
+            <strong id="objetivoRacha" class="sentado-valor">0 días</strong>
+            <ul id="objetivoSemana" class="objetivo-semana"></ul>
+            <p class="ayuda">Un día cuenta con 10 minutos de uso o más. Los fines de semana sin uso no cortan la racha.</p>
+          </div>
+        </div>
+
         <div class="tarjeta">
           <span class="etiqueta">Postura correcta por día · últimos 14 días</span>
           <canvas id="graficoProgreso" class="grafico-progreso"></canvas>
-          <p class="leyenda-grafico"><i class="punto bien"></i>75% o más <i class="punto medio"></i>50–74% <i class="punto mal"></i>Menos de 50%</p>
+          <p class="leyenda-grafico"><i class="punto bien"></i>75% o más <i class="punto medio"></i>50–74% <i class="punto mal"></i>Menos de 50% <i class="linea-meta"></i>Tu objetivo</p>
         </div>
 
         <div class="grilla-dos">
@@ -308,6 +329,15 @@
               <option value="40">40 cm</option>
               <option value="45" selected>45 cm (recomendado)</option>
               <option value="50">50 cm</option>
+            </select>
+          </label>
+          <label class="campo">
+            <span>Objetivo diario<small>Postura correcta por día, para tu racha en Progreso</small></span>
+            <select id="objetivo">
+              <option value="60">60%</option>
+              <option value="70" selected>70%</option>
+              <option value="80">80%</option>
+              <option value="90">90%</option>
             </select>
           </label>
         </div>
@@ -414,6 +444,10 @@
         <div><strong id="resumenTiempo"></strong><small>Tiempo activo</small></div>
         <div><strong id="resumenAlertas"></strong><small>Correcciones</small></div>
         <div><strong id="resumenPausas"></strong><small>Pausas activas</small></div>
+      </div>
+      <div id="resumenObjetivoBloque" class="resumen-bloque oculto">
+        <span class="etiqueta">Objetivo de hoy</span>
+        <p id="resumenObjetivo"></p>
       </div>
       <div class="resumen-bloque">
         <span class="etiqueta">Lo que más apareció</span>

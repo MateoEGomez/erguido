@@ -1,11 +1,13 @@
 import { alCambiarUsuario, enviarLink, cerrarSesion, leerSesiones, leerAnalisis } from "./datos.js";
 import { PROBLEMAS } from "./postura.js";
+import { DIAS_RACHA, claveDia, metaDiaria, calcularObjetivo, describirHoy, textoRacha } from "./objetivo.js";
 
 const DIAS_GRAFICO = 14;
 const DIA_MS = 86400000;
 
 const el = id => document.getElementById(id);
 let ultimosDias = null;
+let ultimasSesiones = null;
 
 function mostrarVista(vista) {
   for (const id of ["vistaCargando", "vistaSinConfigurar", "vistaLogin", "vistaDatos"]) {
@@ -46,11 +48,6 @@ function crear(etiqueta, clase, texto) {
     elemento.textContent = texto;
   }
   return elemento;
-}
-
-function claveDia(fecha) {
-  const d = new Date(fecha);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 function porcentaje(bien, activos) {
@@ -149,6 +146,44 @@ function dibujarGrafico(dias) {
       ctx.fillText(String(dia.fecha.getDate()), x, alto - 4);
     }
   });
+
+  const yMeta = arriba + altoUtil * (1 - metaDiaria() / 100);
+  ctx.strokeStyle = "#c4b5fd";
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([6, 4]);
+  ctx.beginPath();
+  ctx.moveTo(izquierda, yMeta);
+  ctx.lineTo(ancho, yMeta);
+  ctx.stroke();
+}
+
+function mostrarObjetivo(sesiones) {
+  const objetivo = calcularObjetivo(sesiones, metaDiaria());
+  const { hoy, meta, racha, semana } = objetivo;
+  el("objetivoHoy").textContent = hoy.valor === null ? "–" : `${hoy.valor}%`;
+  el("objetivoMeta").textContent = `Meta: ${meta}%`;
+  el("objetivoBarra").style.width = `${hoy.valor || 0}%`;
+  el("objetivoBarra").className = hoy.cumplido ? "cumplido" : "";
+  el("objetivoMarca").style.left = `${meta}%`;
+  el("objetivoTexto").textContent = describirHoy(objetivo);
+  el("objetivoRacha").textContent = textoRacha(racha);
+
+  const lista = el("objetivoSemana");
+  lista.innerHTML = "";
+  semana.forEach((dia, i) => {
+    const esHoy = i === semana.length - 1;
+    const estado = dia.cumplido ? "cumplido" : dia.cuenta && !esHoy ? "no-cumplido" : "";
+    const detalle = dia.cumplido ? "objetivo cumplido" : dia.cuenta ? "por debajo del objetivo" : "sin uso suficiente";
+    const item = crear("li", `${estado} ${esHoy ? "hoy" : ""}`.trim());
+    const nombre = dia.fecha.toLocaleDateString("es-AR", { weekday: "long" });
+    item.title = `${nombre}: ${dia.valor === null ? "sin sesiones" : `${dia.valor}%, ${detalle}`}`;
+    const circulo = crear("i", "", dia.cumplido ? "✓" : estado ? "✕" : "");
+    circulo.setAttribute("role", "img");
+    circulo.setAttribute("aria-label", item.title);
+    item.appendChild(circulo);
+    item.appendChild(crear("small", "", esHoy ? "Hoy" : dia.fecha.toLocaleDateString("es-AR", { weekday: "short" })));
+    lista.appendChild(item);
+  });
 }
 
 function mostrarProblemas(sesiones) {
@@ -227,11 +262,11 @@ function mostrarTabla(sesiones) {
 }
 
 async function cargar() {
-  let sesiones;
+  let todas;
   let analisis;
   try {
-    [sesiones, analisis] = await Promise.all([
-      leerSesiones(new Date(Date.now() - DIAS_GRAFICO * DIA_MS).toISOString()),
+    [todas, analisis] = await Promise.all([
+      leerSesiones(new Date(Date.now() - DIAS_RACHA * DIA_MS).toISOString()),
       leerAnalisis(5)
     ]);
   } catch (error) {
@@ -239,6 +274,11 @@ async function cargar() {
     return;
   }
 
+  ultimasSesiones = todas;
+  mostrarObjetivo(todas);
+
+  const inicio = Date.now() - DIAS_GRAFICO * DIA_MS;
+  const sesiones = todas.filter(s => new Date(s.iniciada_en).getTime() >= inicio);
   const limite = Date.now() - 7 * DIA_MS;
   const semana = sesiones.filter(s => new Date(s.iniciada_en).getTime() >= limite);
   const anterior = sesiones.filter(s => new Date(s.iniciada_en).getTime() < limite);
@@ -291,6 +331,8 @@ alCambiarUsuario((usuario, info) => {
     return;
   }
   idMostrado = id;
+  ultimasSesiones = null;
+  ultimosDias = null;
   if (!usuario) {
     mostrarVista("vistaLogin");
     return;
@@ -316,6 +358,13 @@ new MutationObserver(() => {
     cargar();
   }
 }).observe(document.body, { attributes: true, attributeFilter: ["data-pestania"] });
+
+el("objetivo").addEventListener("change", () => {
+  if (ultimasSesiones) {
+    mostrarObjetivo(ultimasSesiones);
+    dibujarGrafico(ultimosDias);
+  }
+});
 
 window.addEventListener("resize", () => {
   if (ultimosDias) {
