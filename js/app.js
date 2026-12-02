@@ -4,7 +4,7 @@ import {
   FilesetResolver,
   DrawingUtils
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-import { PROBLEMAS, calcularMetricas, estimarDistancia, estimarDistanciaCara, suavizar, promediar, evaluar } from "./postura.js";
+import { PROBLEMAS, calcularMetricas, estimarDistancia, estimarDistanciaCara, suavizar, promediar, evaluar, manoLevantada } from "./postura.js";
 import "./panelIA.js";
 import { leerPerfil } from "./preferencias.js";
 import "./cuestionario.js";
@@ -70,6 +70,9 @@ const ctx = lienzo.getContext("2d");
 const historialCanvas = el("historial");
 const historialCtx = historialCanvas.getContext("2d");
 
+const AUSENCIA_PARA_PAUSAR = 30000;
+const MANO_PARA_REANUDAR = 1000;
+
 const estado = {
   detector: null,
   detectorCara: null,
@@ -101,6 +104,9 @@ const estado = {
   ultimaDistanciaMostrada: 0,
   ultimoTiempoVideo: -1,
   ultimoTic: 0,
+  ausenteDesde: null,
+  pausaAutomatica: false,
+  manoDesde: null,
   generacion: 0,
   flotante: null,
   audio: null
@@ -281,6 +287,11 @@ function procesar(resultado) {
     nuevas.distanciaCm = estado.distanciaCara;
   }
 
+  if (estado.pausaAutomatica) {
+    procesarPausaAutomatica(puntos, nuevas);
+    return;
+  }
+
   if (!nuevas) {
     estado.presente = false;
     estado.metricas = null;
@@ -289,6 +300,12 @@ function procesar(resultado) {
     const distanciaCara = filtrarDistancia(estado.distanciaCara ?? (puntos ? estimarDistancia(puntos, lienzo.width, lienzo.height) : null));
     mostrarDistancia(distanciaCara);
     if (estado.calibrando) {
+      return;
+    }
+    estado.ausenteDesde = estado.ausenteDesde || performance.now();
+    const pausaActivaAbierta = !el("modalPausa").classList.contains("oculto");
+    if (estado.base && !pausaActivaAbierta && performance.now() - estado.ausenteDesde >= AUSENCIA_PARA_PAUSAR) {
+      entrarPausaAutomatica();
       return;
     }
     if (distanciaCara !== null && muyCerca(distanciaCara)) {
@@ -302,6 +319,7 @@ function procesar(resultado) {
   }
 
   estado.presente = true;
+  estado.ausenteDesde = null;
   estado.metricas = suavizar(estado.metricas, nuevas);
   estado.metricas.distanciaCm = filtrarDistancia(nuevas.distanciaCm);
   mostrarDistancia(estado.metricas.distanciaCm);
@@ -550,7 +568,55 @@ function terminarCalibracion() {
   mostrarEstado("verde", "Buena postura", "Calibración lista. Te aviso si te desarmás.");
 }
 
+function entrarPausaAutomatica() {
+  estado.pausaAutomatica = true;
+  estado.manoDesde = null;
+  estado.inicioProblema = null;
+  salirDeAlerta();
+  if (estado.idSesion) {
+    guardarSesion(datosSesion());
+  }
+  el("btnPausar").textContent = "Reanudar";
+  mostrarEstado("gris", "Sesión en pausa", "No te vi frente a la pantalla. Cuando vuelvas, saludá levantando una mano para seguir.");
+}
+
+function salirPausaAutomatica() {
+  estado.pausaAutomatica = false;
+  estado.ausenteDesde = null;
+  estado.manoDesde = null;
+  estado.ultimoTic = performance.now();
+  el("btnPausar").textContent = "Pausar";
+  mostrarEstado("verde", "Sesión reanudada", "¡Bienvenido de vuelta! Seguimos midiendo tu postura.");
+  if (ajustes().sonido) {
+    sonar();
+  }
+}
+
+function procesarPausaAutomatica(puntos, nuevas) {
+  if (!puntos || !nuevas) {
+    estado.manoDesde = null;
+    mostrarEstado("gris", "Sesión en pausa", "No te vi frente a la pantalla. Cuando vuelvas, saludá levantando una mano para seguir.");
+    return;
+  }
+  dibujar(puntos);
+  if (!manoLevantada(puntos, lienzo.width, lienzo.height)) {
+    estado.manoDesde = null;
+    mostrarEstado("gris", "¡Hola de nuevo!", "Saludá levantando una mano a la altura de la cabeza para seguir con la sesión.");
+    return;
+  }
+  estado.manoDesde = estado.manoDesde || performance.now();
+  if (performance.now() - estado.manoDesde >= MANO_PARA_REANUDAR) {
+    salirPausaAutomatica();
+    return;
+  }
+  mostrarEstado("amarillo", "Mantené la mano arriba…", "Un segundo más y seguimos.");
+}
+
 function alternarPausa() {
+  if (estado.pausaAutomatica) {
+    salirPausaAutomatica();
+    return;
+  }
   estado.pausado = !estado.pausado;
   el("btnPausar").textContent = estado.pausado ? "Reanudar" : "Pausar";
   if (estado.pausado) {
@@ -562,7 +628,7 @@ function alternarPausa() {
 }
 
 function tic() {
-  const midiendo = estado.camaraActiva && !estado.pausado && estado.base && !estado.calibrando;
+  const midiendo = estado.camaraActiva && !estado.pausado && !estado.pausaAutomatica && estado.base && !estado.calibrando;
   if (!midiendo) {
     return;
   }

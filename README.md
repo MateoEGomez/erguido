@@ -4,6 +4,7 @@ App web que usa la cámara para detectar malas posturas frente a la computadora 
 
 ## Qué hace
 
+- Pausa automática: si no hay nadie frente a la cámara durante 30 segundos la sesión se detiene, y al volver se reanuda saludando con una mano a la altura de la cabeza (sostenida 1 segundo) o con el botón.
 - Cuestionario inicial de 5 preguntas (si puede caminar en las pausas, si puede trabajar parado, molestias, equipo y lugar de trabajo) que configura la app y adapta los consejos. Se puede saltear y volver a responder desde Ajustes.
 - Detecta 33 puntos del cuerpo en tiempo real con MediaPipe Pose, directamente en el navegador.
 - Calibra con tu postura correcta y compara contra ella: encorvado o cabeza adelantada, demasiado cerca de la pantalla, hombros desnivelados y cabeza inclinada.

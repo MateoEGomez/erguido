@@ -5,6 +5,9 @@ const OREJA_IZQ = 7;
 const OREJA_DER = 8;
 const HOMBRO_IZQ = 11;
 const HOMBRO_DER = 12;
+const MUNECA_IZQ = 15;
+const MUNECA_DER = 16;
+const ALTURA_MANO = 0.35;
 
 const DISTANCIA_OJOS_CM = 6.3;
 const CAMPO_VISION_GRADOS = 62;
@@ -160,4 +163,20 @@ export function evaluar(actual, base, sensibilidad, distanciaMinima, cercaAntes 
   }
 
   return problemas;
+}
+
+export function manoLevantada(puntos, ancho, alto) {
+  const hombroIzq = punto(puntos, HOMBRO_IZQ, ancho, alto);
+  const hombroDer = punto(puntos, HOMBRO_DER, ancho, alto);
+  if (hombroIzq.visible < 0.5 || hombroDer.visible < 0.5) {
+    return false;
+  }
+  const nariz = punto(puntos, NARIZ, ancho, alto);
+  const anchoHombros = distancia(hombroIzq, hombroDer);
+  const limiteHombros = Math.min(hombroIzq.y, hombroDer.y) - anchoHombros * ALTURA_MANO;
+  const limite = nariz.visible >= 0.5 ? Math.min(limiteHombros, nariz.y) : limiteHombros;
+  return [MUNECA_IZQ, MUNECA_DER].some(indice => {
+    const muneca = punto(puntos, indice, ancho, alto);
+    return muneca.visible >= 0.5 && muneca.y < limite;
+  });
 }
