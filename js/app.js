@@ -6,7 +6,9 @@ import {
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 import { PROBLEMAS, calcularMetricas, estimarDistancia, estimarDistanciaCara, suavizar, promediar, evaluar } from "./postura.js";
 import "./panelIA.js";
-import "./preferencias.js";
+import { leerPerfil } from "./preferencias.js";
+import "./cuestionario.js";
+import { iniciarSentado, sumarSegundos, segundosSentadoHoy } from "./sentado.js";
 import { guardarSesion } from "./datos.js";
 import "./cuenta.js";
 import "./progreso.js";
@@ -569,6 +571,7 @@ function tic() {
   if (estado.presente) {
     estado.segundosActivos++;
     estado.segundosDesdePausa++;
+    sumarSegundos(1);
     estado.sumaDistancia += estado.metricas.distanciaCm;
     if (estado.problemas.length === 0) {
       estado.segundosBien++;
@@ -732,6 +735,20 @@ function datosSesion() {
   };
 }
 
+function perfilParaCoach() {
+  const perfil = leerPerfil();
+  if (!perfil || perfil.omitido) {
+    return null;
+  }
+  return {
+    puedeCaminarEnLasPausas: perfil.puedeCaminar,
+    puedeTrabajarParado: perfil.puedeParado,
+    molestias: (perfil.molestias || []).filter(m => m !== "ninguna"),
+    equipo: perfil.equipo,
+    lugarDeTrabajo: perfil.lugar
+  };
+}
+
 function resumenSesion() {
   const minutos = segundos => Math.round((segundos / 60) * 10) / 10;
   const problemas = {};
@@ -748,6 +765,8 @@ function resumenSesion() {
     alertasTotales: estado.alertas,
     pausasActivasCompletadas: estado.pausasHechas,
     problemas,
+    minutosSentadoHoy: minutos(segundosSentadoHoy()),
+    perfil: perfilParaCoach(),
     horaLocal: new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })
   };
 }
@@ -811,6 +830,16 @@ el("videoCaja").addEventListener("click", () => {
   }
 });
 mostrarPestania(localStorage.getItem(PESTANIA_STORAGE) || "camara");
+
+iniciarSentado({
+  sonar: () => {
+    if (ajustes().sonido) {
+      sonar();
+    }
+  },
+  activados: () => el("avisosSentado").checked,
+  perfil: leerPerfil
+});
 
 iniciarChat({
   resumen: resumenSesion,

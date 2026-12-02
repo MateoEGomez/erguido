@@ -136,6 +136,14 @@
           <span class="etiqueta">Problemas detectados</span>
           <ul id="problemas" class="problemas"></ul>
         </div>
+
+        <div class="tarjeta sentado-tarjeta">
+          <span class="etiqueta">Tiempo sentado hoy</span>
+          <strong id="sentadoHoy" class="sentado-valor">0 min</strong>
+          <div class="sentado-barra"><i id="barraSentado"></i></div>
+          <div class="sentado-marcas"><span>0 h</span><span>4 h</span><span>6 h</span><span>8 h</span></div>
+          <p class="ayuda">Cuenta el tiempo que Erguido te detecta frente a la pantalla y se reinicia cada día. Te avisamos al llegar a 4, 6 y 8 horas.</p>
+        </div>
       </div>
     </section>
 
@@ -329,6 +337,14 @@
             <span>Notificaciones del sistema<small>Te avisa aunque estés en otra app</small></span>
             <input type="checkbox" id="notificaciones">
           </label>
+          <label class="campo interruptor">
+            <span>Avisos por horas sentado<small>Al llegar a 4, 6 y 8 horas en el día</small></span>
+            <input type="checkbox" id="avisosSentado" checked>
+          </label>
+          <div class="campo">
+            <span>Cuestionario inicial<small>Volvé a responderlo si cambió tu forma de trabajar</small></span>
+            <button id="btnCuestionario" class="btn chico">Responder</button>
+          </div>
         </div>
 
         <div class="tarjeta">
@@ -350,6 +366,42 @@
       </div>
     </section>
   </main>
+
+  <div id="modalCuestionario" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="cuestionarioTitulo">
+    <div class="modal-caja cuestionario">
+      <div class="cuestionario-progreso"><i id="cuestionarioBarra"></i></div>
+
+      <div id="cuestionarioPreguntas" class="cuestionario-cuerpo">
+        <span id="cuestionarioPaso" class="etiqueta"></span>
+        <h2 id="cuestionarioTitulo"></h2>
+        <p id="cuestionarioAyuda"></p>
+        <div id="cuestionarioOpciones" class="cuestionario-opciones"></div>
+        <div class="modal-botones">
+          <button id="btnCuestionarioAtras" class="btn oculto">Atrás</button>
+          <button id="btnCuestionarioContinuar" class="btn primario oculto">Continuar</button>
+          <button id="btnCuestionarioSaltar" class="btn">Saltar por ahora</button>
+        </div>
+      </div>
+
+      <div id="cuestionarioResumen" class="cuestionario-cuerpo oculto">
+        <span class="etiqueta">Listo</span>
+        <h2>Configuramos Erguido para vos</h2>
+        <ul id="cuestionarioLista" class="cuestionario-lista"></ul>
+        <p>Podés cambiar todo cuando quieras en Ajustes.</p>
+        <div class="modal-botones">
+          <button id="btnCuestionarioListo" class="btn primario">Empezar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="avisoSentado" class="aviso-sentado oculto" role="alert">
+    <div>
+      <strong id="avisoSentadoTitulo"></strong>
+      <p id="avisoSentadoTexto"></p>
+    </div>
+    <button id="btnAvisoSentado" class="btn chico">Entendido</button>
+  </div>
 
   <div id="modalPausa" class="modal oculto">
     <div class="modal-caja">

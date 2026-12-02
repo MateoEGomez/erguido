@@ -2,13 +2,18 @@ import { alCambiarUsuario, leerPreferencias, guardarPreferencias } from "./datos
 
 const STORAGE = "erguido_preferencias";
 const STORAGE_VIEJOS = { distanciaMinima: "erguido_distancia_minima", tipoPausa: "erguido_tipo_pausa" };
-const CAMPOS = ["sensibilidad", "demora", "intervaloPausa", "tipoPausa", "distanciaMinima", "sonido", "notificaciones", "proveedorIA"];
+const CAMPOS = ["sensibilidad", "demora", "intervaloPausa", "tipoPausa", "distanciaMinima", "sonido", "notificaciones", "avisosSentado", "proveedorIA"];
 const AVISAR_CAMBIO = ["distanciaMinima", "proveedorIA"];
 const DEMORA_GUARDADO = 800;
 
 const el = id => document.getElementById(id);
 
 let aplicando = false;
+let perfil = null;
+let avisarListas;
+export const preferenciasListas = new Promise(resolver => {
+  avisarListas = resolver;
+});
 let usuarioActual = null;
 let temporizador = null;
 
@@ -18,10 +23,16 @@ function leerFormulario() {
     const campo = el(id);
     datos[id] = campo.type === "checkbox" ? campo.checked : campo.value;
   }
+  if (perfil) {
+    datos.perfil = perfil;
+  }
   return datos;
 }
 
 function aplicar(datos) {
+  if (datos.perfil) {
+    perfil = datos.perfil;
+  }
   aplicando = true;
   for (const id of CAMPOS) {
     if (!(id in datos)) {
@@ -74,13 +85,25 @@ function programarGuardadoRemoto(datos) {
   temporizador = setTimeout(() => guardarPreferencias(datos), DEMORA_GUARDADO);
 }
 
-function alCambiarCampo() {
-  if (aplicando) {
-    return;
-  }
+function guardarTodo() {
   const datos = leerFormulario();
   guardarLocal(datos);
   programarGuardadoRemoto(datos);
+}
+
+function alCambiarCampo() {
+  if (!aplicando) {
+    guardarTodo();
+  }
+}
+
+export function leerPerfil() {
+  return perfil;
+}
+
+export function guardarPerfil(nuevoPerfil) {
+  perfil = nuevoPerfil;
+  guardarTodo();
 }
 
 const local = leerLocal();
@@ -95,18 +118,17 @@ for (const id of CAMPOS) {
 
 alCambiarUsuario(async usuario => {
   const id = usuario?.id || null;
-  if (id === usuarioActual) {
-    return;
+  if (id !== usuarioActual) {
+    usuarioActual = id;
+    if (usuario) {
+      const remotas = await leerPreferencias();
+      if (remotas) {
+        aplicar(remotas);
+        guardarLocal(leerFormulario());
+      } else {
+        await guardarPreferencias(leerFormulario());
+      }
+    }
   }
-  usuarioActual = id;
-  if (!usuario) {
-    return;
-  }
-  const remotas = await leerPreferencias();
-  if (remotas) {
-    aplicar(remotas);
-    guardarLocal(leerFormulario());
-  } else {
-    await guardarPreferencias(leerFormulario());
-  }
+  avisarListas();
 });
