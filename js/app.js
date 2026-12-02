@@ -72,6 +72,20 @@ const historialCtx = historialCanvas.getContext("2d");
 
 const AUSENCIA_PARA_PAUSAR = 30000;
 const MANO_PARA_REANUDAR = 1000;
+const MENSAJES_PAUSA = {
+  ausencia: {
+    titulo: "Sesión en pausa",
+    sinPersona: "No te vi frente a la pantalla. Cuando vuelvas, saludá levantando una mano para seguir.",
+    tituloConPersona: "¡Hola de nuevo!",
+    conPersona: "Saludá levantando una mano a la altura de la cabeza para seguir con la sesión."
+  },
+  manual: {
+    titulo: "En pausa",
+    sinPersona: "Pausaste la sesión. Cuando quieras seguir, saludá levantando una mano o tocá Reanudar.",
+    tituloConPersona: "En pausa",
+    conPersona: "Saludá levantando una mano a la altura de la cabeza o tocá Reanudar para seguir."
+  }
+};
 
 const estado = {
   detector: null,
@@ -81,7 +95,6 @@ const estado = {
   iris: null,
   dibujante: null,
   camaraActiva: false,
-  pausado: false,
   metricas: null,
   base: null,
   calibrando: false,
@@ -106,6 +119,7 @@ const estado = {
   ultimoTic: 0,
   ausenteDesde: null,
   pausaAutomatica: false,
+  motivoPausa: "ausencia",
   manoDesde: null,
   generacion: 0,
   flotante: null,
@@ -230,7 +244,7 @@ function bucle(generacion = estado.generacion) {
     return;
   }
   const seguir = () => bucle(generacion);
-  if (!estado.pausado && video.currentTime !== estado.ultimoTiempoVideo) {
+  if (video.currentTime !== estado.ultimoTiempoVideo) {
     estado.ultimoTiempoVideo = video.currentTime;
     estado.cuadro++;
     if (estado.detectorCara && estado.cuadro % CADA_CUADROS_CARA === 0) {
@@ -306,7 +320,7 @@ function procesar(resultado) {
     estado.ausenteDesde = estado.ausenteDesde || performance.now();
     const pausaActivaAbierta = !el("modalPausa").classList.contains("oculto");
     if (estado.base && !pausaActivaAbierta && performance.now() - estado.ausenteDesde >= AUSENCIA_PARA_PAUSAR) {
-      entrarPausaAutomatica();
+      entrarPausa("ausencia");
       return;
     }
     if (distanciaCara !== null && muyCerca(distanciaCara)) {
@@ -526,6 +540,12 @@ function calibrar() {
   if (estado.calibrando) {
     return;
   }
+  if (estado.pausaAutomatica) {
+    estado.pausaAutomatica = false;
+    estado.manoDesde = null;
+    el("btnPausar").textContent = "Pausar";
+  }
+  estado.ausenteDesde = null;
   estado.calibrando = true;
   estado.base = null;
   salirDeAlerta();
@@ -569,8 +589,9 @@ function terminarCalibracion() {
   mostrarEstado("verde", "Buena postura", "Calibración lista. Te aviso si te desarmás.");
 }
 
-function entrarPausaAutomatica() {
+function entrarPausa(motivo) {
   estado.pausaAutomatica = true;
+  estado.motivoPausa = motivo;
   estado.manoDesde = null;
   estado.inicioProblema = null;
   salirDeAlerta();
@@ -578,7 +599,8 @@ function entrarPausaAutomatica() {
     guardarSesion(datosSesion());
   }
   el("btnPausar").textContent = "Reanudar";
-  mostrarEstado("gris", "Sesión en pausa", "No te vi frente a la pantalla. Cuando vuelvas, saludá levantando una mano para seguir.");
+  const mensajes = MENSAJES_PAUSA[motivo];
+  mostrarEstado("gris", mensajes.titulo, mensajes.sinPersona);
 }
 
 function salirPausaAutomatica() {
@@ -594,15 +616,16 @@ function salirPausaAutomatica() {
 }
 
 function procesarPausaAutomatica(puntos, nuevas) {
+  const mensajes = MENSAJES_PAUSA[estado.motivoPausa];
   if (!puntos || !nuevas) {
     estado.manoDesde = null;
-    mostrarEstado("gris", "Sesión en pausa", "No te vi frente a la pantalla. Cuando vuelvas, saludá levantando una mano para seguir.");
+    mostrarEstado("gris", mensajes.titulo, mensajes.sinPersona);
     return;
   }
   dibujar(puntos);
   if (!manoLevantada(puntos, lienzo.width, lienzo.height)) {
     estado.manoDesde = null;
-    mostrarEstado("gris", "¡Hola de nuevo!", "Saludá levantando una mano a la altura de la cabeza para seguir con la sesión.");
+    mostrarEstado("gris", mensajes.tituloConPersona, mensajes.conPersona);
     return;
   }
   estado.manoDesde = estado.manoDesde || performance.now();
@@ -616,20 +639,13 @@ function procesarPausaAutomatica(puntos, nuevas) {
 function alternarPausa() {
   if (estado.pausaAutomatica) {
     salirPausaAutomatica();
-    return;
-  }
-  estado.pausado = !estado.pausado;
-  el("btnPausar").textContent = estado.pausado ? "Reanudar" : "Pausar";
-  if (estado.pausado) {
-    salirDeAlerta();
-    estado.inicioProblema = null;
-    ctx.clearRect(0, 0, lienzo.width, lienzo.height);
-    mostrarEstado("gris", "En pausa", "La detección está detenida.");
+  } else {
+    entrarPausa("manual");
   }
 }
 
 function tic() {
-  const midiendo = estado.camaraActiva && !estado.pausado && !estado.pausaAutomatica && estado.base && !estado.calibrando;
+  const midiendo = estado.camaraActiva && !estado.pausaAutomatica && estado.base && !estado.calibrando;
   if (!midiendo) {
     return;
   }
