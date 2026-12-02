@@ -354,6 +354,125 @@ input[type="password"] {
   font-style: italic;
 }
 
+.escritorio {
+  margin-top: 14px;
+}
+
+.escritorio-fila {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn.subir {
+  display: inline-flex;
+  align-items: center;
+}
+
+.privacidad {
+  font-size: 12px;
+  color: var(--suave);
+}
+
+.vista-escritorio {
+  max-height: 260px;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 10px;
+  align-self: flex-start;
+}
+
+.resultado-escritorio {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.resultado-escritorio:empty {
+  display: none;
+}
+
+.resultado-escritorio .mensaje {
+  font-size: 14px;
+  color: var(--suave);
+}
+
+.encabezado-resultado {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.puntaje-escritorio {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  font-size: 24px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.puntaje-escritorio.bien { background: var(--verde); }
+.puntaje-escritorio.mejorable { background: var(--amarillo); }
+.puntaje-escritorio.mal { background: var(--rojo); }
+
+.grilla-elementos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.elemento {
+  border: 1px solid var(--borde);
+  border-left: 4px solid var(--borde);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.elemento.bien { border-left-color: var(--verde); }
+.elemento.mejorable { border-left-color: var(--amarillo); }
+.elemento.mal { border-left-color: var(--rojo); }
+
+.elemento-titulo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.insignia {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--gris-claro);
+  color: var(--suave);
+}
+
+.insignia.bien { background: var(--verde-claro); color: var(--verde); }
+.insignia.mejorable { background: var(--amarillo-claro); color: #b07a10; }
+.insignia.mal { background: var(--rojo-claro); color: var(--rojo); }
+
+.elemento .observacion {
+  color: var(--suave);
+}
+
+.pasos {
+  padding-left: 20px;
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .modal {
   position: fixed;
   inset: 0;

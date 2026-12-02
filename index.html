@@ -39,6 +39,21 @@
         </div>
         <canvas id="historial" height="40"></canvas>
       </div>
+
+      <div class="tarjeta escritorio">
+        <span class="etiqueta">Analizar mi escritorio</span>
+        <p class="ayuda">Subí una foto de tu puesto de trabajo y la IA te dice cómo acomodarlo de la forma más sana. Para mejores resultados: sacala de costado, sentado en tu posición habitual, que se vean la pantalla, la silla y el escritorio.</p>
+        <div class="escritorio-fila">
+          <label class="btn subir">
+            Elegir foto
+            <input type="file" id="fotoEscritorio" accept="image/*" hidden>
+          </label>
+          <button id="btnAnalizarEscritorio" class="btn primario" disabled>Analizar escritorio</button>
+        </div>
+        <p class="privacidad">Solo se envía a la IA esta foto. El video de la cámara nunca sale de tu compu.</p>
+        <img id="vistaEscritorio" class="vista-escritorio oculto" alt="Foto del escritorio">
+        <div id="resultadoEscritorio" class="resultado-escritorio"></div>
+      </div>
     </section>
 
     <aside class="panel">

@@ -11,10 +11,11 @@ App web que usa la cámara para detectar malas posturas frente a la computadora 
 - Propone pausas activas guiadas con temporizador.
 - Ventana flotante (Chrome y Edge de escritorio): una mini ventana siempre visible con la cámara, el estado y las alertas mientras trabajás en otras apps.
 - Coach IA (Gemini): analiza las estadísticas de la sesión y arma una rutina personalizada.
+- Análisis de escritorio: subís una foto de tu puesto de trabajo y la IA evalúa monitor, silla, teclado, luz y postura, con los cambios ordenados por impacto.
 
 ## Privacidad
 
-El video se procesa 100% en el dispositivo. A la IA solo se envían números agregados (minutos, porcentajes, cantidad de alertas), nunca imágenes.
+El video de la cámara se procesa 100% en el dispositivo y nunca se envía. Al coach solo le llegan números agregados (minutos, porcentajes, cantidad de alertas). La única imagen que se manda a la IA es la foto del escritorio que el usuario elige subir, achicada a 1280 px.
 
 ## Cómo correrla
 
