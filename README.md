@@ -27,9 +27,19 @@ npx http-server -p 3010 -c-1
 
 y abrir http://localhost:3010 en Chrome o Edge.
 
-## API key de Gemini
+## Proveedor de IA
 
-Se consigue gratis en https://aistudio.google.com/apikey y se carga desde la app (queda guardada en el navegador, no en el código). La app elige sola el modelo Flash disponible más nuevo.
+En la tarjeta Coach IA se elige el proveedor y se carga su API key. Queda guardada solo en el navegador, nunca en el código. Al guardarla, la app la verifica y elige modelos económicos:
+
+| Key | Coach | Foto del escritorio |
+|---|---|---|
+| Gemini gratuita ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)) | gemini-3.8-flash, con respaldo en otros modelos gratis | igual |
+| Gemini paga | gemini-3.5-flash-lite | gemini-3.8-flash |
+| Claude, beta ([platform.claude.com](https://platform.claude.com)) | Claude Haiku 5.5 | Claude Haiku 5.5 |
+
+Para saber si una key de Gemini es paga, la app hace un pedido mínimo (16 tokens de salida como máximo) a un modelo que no tiene plan gratuito. La API de Claude siempre es paga, aunque los planes Max, Ultra y Team de claude.ai incluyen créditos mensuales para la API.
+
+Si Gemini está saturado (503) la app reintenta y cambia de modelo sola.
 
 ## Deploy
 

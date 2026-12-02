@@ -115,10 +115,18 @@
       <div class="tarjeta coach">
         <span class="etiqueta">Coach IA</span>
         <p class="ayuda">Analiza las estadísticas de tu sesión (nunca imágenes) y te arma una rutina personalizada.</p>
+        <label>Proveedor de IA
+          <select id="proveedorIA">
+            <option value="gemini">Gemini (Google)</option>
+            <option value="claude">Claude (Anthropic) · beta</option>
+          </select>
+        </label>
         <div class="fila-clave">
           <input type="password" id="claveIA" placeholder="API key de Gemini">
           <button id="btnGuardarClave" class="btn chico">Guardar</button>
         </div>
+        <p id="ayudaIA" class="ayuda"></p>
+        <p id="estadoIA" class="estado-ia">Sin key cargada.</p>
         <button id="btnCoach" class="btn primario ancho">Pedir análisis al coach</button>
         <div id="respuestaCoach" class="respuesta"></div>
       </div>

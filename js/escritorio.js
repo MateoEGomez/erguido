@@ -1,6 +1,5 @@
 import { analizarEscritorio } from "./coach.js";
 
-const CLAVE_STORAGE = "erguido_clave_ia";
 const LADO_MAXIMO = 1280;
 
 const el = id => document.getElementById(id);
@@ -106,11 +105,6 @@ entrada.addEventListener("change", async () => {
 });
 
 boton.addEventListener("click", async () => {
-  const clave = el("claveIA").value.trim() || localStorage.getItem(CLAVE_STORAGE);
-  if (!clave) {
-    mensaje("Primero cargá tu API key de Gemini en la tarjeta Coach IA.");
-    return;
-  }
   if (!imagen) {
     return;
   }
@@ -118,7 +112,7 @@ boton.addEventListener("click", async () => {
   boton.disabled = true;
   mensaje("Analizando tu escritorio...");
   try {
-    mostrarResultado(await analizarEscritorio(clave, imagen.base64, imagen.tipo, mensaje));
+    mostrarResultado(await analizarEscritorio(imagen, mensaje));
   } catch (error) {
     mensaje(error.message);
   } finally {

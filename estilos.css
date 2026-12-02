@@ -339,6 +339,24 @@ input[type="password"] {
   min-width: 0;
 }
 
+.estado-ia {
+  font-size: 13px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--gris-claro);
+  color: var(--suave);
+}
+
+.estado-ia.ok {
+  background: var(--verde-claro);
+  color: var(--verde);
+}
+
+.estado-ia.error {
+  background: var(--rojo-claro);
+  color: var(--rojo);
+}
+
 .respuesta {
   font-size: 14px;
   line-height: 1.5;

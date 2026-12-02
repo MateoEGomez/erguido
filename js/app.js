@@ -5,7 +5,8 @@ import {
   DrawingUtils
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 import { PROBLEMAS, calcularMetricas, estimarDistancia, estimarDistanciaCara, suavizar, promediar, evaluar } from "./postura.js";
-import { pedirAnalisis } from "./coach.js";
+import { pedirAnalisis, proveedorActual, datosProveedor, PROVEEDORES } from "./coach.js";
+import "./panelIA.js";
 import { soportaFlotante, abrirFlotante } from "./flotante.js";
 import "./escritorio.js";
 
@@ -13,7 +14,6 @@ const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
 const MODELO_POSE = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 const MODELO_CARA = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 const CADA_CUADROS_CARA = 2;
-const CLAVE_STORAGE = "erguido_clave_ia";
 const DISTANCIA_STORAGE = "erguido_distancia_minima";
 const MAX_HISTORIAL = 600;
 const LECTURAS_DISTANCIA = 15;
@@ -666,10 +666,10 @@ function resumenSesion() {
 
 async function consultarCoach() {
   const salida = el("respuestaCoach");
-  const clave = el("claveIA").value.trim() || localStorage.getItem(CLAVE_STORAGE);
-  if (!clave) {
+  const proveedor = proveedorActual();
+  if (!datosProveedor(proveedor).clave) {
     salida.classList.remove("cargando");
-    salida.textContent = "Primero cargá tu API key de Gemini (se consigue gratis en aistudio.google.com).";
+    salida.textContent = `Primero cargá y guardá tu API key de ${PROVEEDORES[proveedor].nombre}.`;
     return;
   }
   if (estado.segundosActivos < 30) {
@@ -683,23 +683,13 @@ async function consultarCoach() {
   salida.classList.add("cargando");
   salida.textContent = "El coach está analizando tu sesión...";
   try {
-    salida.textContent = await pedirAnalisis(clave, resumenSesion(), aviso => salida.textContent = aviso);
+    salida.textContent = await pedirAnalisis(resumenSesion(), aviso => salida.textContent = aviso);
   } catch (error) {
     salida.textContent = error.message;
   } finally {
     salida.classList.remove("cargando");
     boton.disabled = false;
   }
-}
-
-function guardarClave() {
-  const clave = el("claveIA").value.trim();
-  if (!clave) {
-    return;
-  }
-  localStorage.setItem(CLAVE_STORAGE, clave);
-  el("claveIA").value = "";
-  el("claveIA").placeholder = "API key guardada ✓";
 }
 
 async function pedirPermisoNotificaciones() {
@@ -717,17 +707,12 @@ el("distanciaMinima").addEventListener("change", () => {
   estado.ultimaDistanciaMostrada = 0;
 });
 
-if (localStorage.getItem(CLAVE_STORAGE)) {
-  el("claveIA").placeholder = "API key guardada ✓";
-}
-
 el("btnCamara").addEventListener("click", activarCamara);
 el("btnCalibrar").addEventListener("click", calibrar);
 el("btnPausar").addEventListener("click", alternarPausa);
 el("btnSiguiente").addEventListener("click", siguienteEjercicio);
 el("btnSaltar").addEventListener("click", cerrarPausa);
 el("btnCoach").addEventListener("click", consultarCoach);
-el("btnGuardarClave").addEventListener("click", guardarClave);
 el("notificaciones").addEventListener("change", pedirPermisoNotificaciones);
 el("btnFlotante").addEventListener("click", alternarFlotante);
 window.addEventListener("resize", dibujarHistorial);
