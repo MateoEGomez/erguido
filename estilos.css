@@ -1248,6 +1248,14 @@ input[type="email"]::placeholder {
 
 /* ---------- Responsive ---------- */
 /* ---------- Progreso ---------- */
+.tarjeta-encabezado {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .aviso-cuenta {
   margin-bottom: 14px;
   padding: 10px 16px;

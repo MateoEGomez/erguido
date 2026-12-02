@@ -187,12 +187,7 @@ function mostrarAnalisis(analisis) {
   const lista = el("listaAnalisis");
   lista.innerHTML = "";
   if (!analisis.length) {
-    const vacio = crear("li", "vacio", "Todavía no analizaste tu escritorio. ");
-    const enlace = crear("a", "", "Mandale una foto al Coach IA.");
-    enlace.href = "#coach";
-    enlace.dataset.ir = "coach";
-    vacio.appendChild(enlace);
-    lista.appendChild(vacio);
+    lista.appendChild(crear("li", "vacio", "Todavía no analizaste tu escritorio. Tocá \"Analizar una foto nueva\" para empezar."));
     return;
   }
   for (const item of analisis) {
@@ -312,6 +307,10 @@ el("progresoEmail").addEventListener("keydown", evento => {
   }
 });
 el("btnCerrarSesion").addEventListener("click", cerrarSesion);
+el("btnNuevaFoto").addEventListener("click", () => {
+  document.querySelector('.pestania[data-pestania="coach"]').click();
+  el("fotoEscritorio").click();
+});
 new MutationObserver(() => {
   if (document.body.dataset.pestania === "progreso" && idMostrado) {
     cargar();
