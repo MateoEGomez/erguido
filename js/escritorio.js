@@ -1,17 +1,6 @@
-import { analizarEscritorio } from "./coach.js";
-
-const CLAVE_STORAGE = "erguido_clave_ia";
 const LADO_MAXIMO = 1280;
 
-const el = id => document.getElementById(id);
-const entrada = el("fotoEscritorio");
-const boton = el("btnAnalizarEscritorio");
-const vista = el("vistaEscritorio");
-const resultado = el("resultadoEscritorio");
-
-let imagen = null;
-
-async function prepararImagen(archivo) {
+export async function prepararImagen(archivo) {
   const mapa = await createImageBitmap(archivo);
   const escala = Math.min(1, LADO_MAXIMO / Math.max(mapa.width, mapa.height));
   const lienzo = document.createElement("canvas");
@@ -20,14 +9,6 @@ async function prepararImagen(archivo) {
   lienzo.getContext("2d").drawImage(mapa, 0, 0, lienzo.width, lienzo.height);
   const url = lienzo.toDataURL("image/jpeg", 0.85);
   return { url, base64: url.split(",")[1], tipo: "image/jpeg" };
-}
-
-function mensaje(texto) {
-  resultado.innerHTML = "";
-  const parrafo = document.createElement("p");
-  parrafo.className = "mensaje";
-  parrafo.textContent = texto;
-  resultado.appendChild(parrafo);
 }
 
 function crear(etiqueta, clase, texto) {
@@ -48,12 +29,13 @@ function nivel(puntaje) {
   return puntaje >= 50 ? "mejorable" : "mal";
 }
 
-function mostrarResultado(datos) {
-  resultado.innerHTML = "";
+/** Arma el bloque visual con el resultado del análisis del escritorio. */
+export function construirResultado(datos) {
+  const resultado = crear("div", "resultado-escritorio");
 
   if (!datos.esValida) {
-    mensaje(datos.motivoInvalida || "La foto no parece mostrar un puesto de trabajo. Probá con otra.");
-    return;
+    resultado.appendChild(crear("p", "mensaje", datos.motivoInvalida || "La foto no parece mostrar un puesto de trabajo. Probá con otra."));
+    return resultado;
   }
 
   const encabezado = crear("div", "encabezado-resultado");
@@ -83,45 +65,15 @@ function mostrarResultado(datos) {
     datos.pasos.forEach(paso => lista.appendChild(crear("li", "", paso)));
     resultado.appendChild(lista);
   }
+  return resultado;
 }
 
-entrada.addEventListener("change", async () => {
-  const archivo = entrada.files[0];
-  if (!archivo) {
-    return;
+/** Resumen en texto del análisis, para que el coach lo tenga como contexto en la charla. */
+export function resumirResultado(datos) {
+  if (!datos.esValida) {
+    return `No pude analizar la foto: ${datos.motivoInvalida || "no parece un puesto de trabajo"}.`;
   }
-  try {
-    imagen = await prepararImagen(archivo);
-    vista.src = imagen.url;
-    vista.classList.remove("oculto");
-    boton.disabled = false;
-    resultado.innerHTML = "";
-  } catch (error) {
-    console.error(error);
-    imagen = null;
-    boton.disabled = true;
-    vista.classList.add("oculto");
-    mensaje("No se pudo leer la imagen. Probá con una foto en JPG o PNG.");
-  }
-});
-
-boton.addEventListener("click", async () => {
-  const clave = el("claveIA").value.trim() || localStorage.getItem(CLAVE_STORAGE);
-  if (!clave) {
-    mensaje("Primero cargá tu API key de Gemini en la tarjeta Coach IA.");
-    return;
-  }
-  if (!imagen) {
-    return;
-  }
-
-  boton.disabled = true;
-  mensaje("Analizando tu escritorio...");
-  try {
-    mostrarResultado(await analizarEscritorio(clave, imagen.base64, imagen.tipo, mensaje));
-  } catch (error) {
-    mensaje(error.message);
-  } finally {
-    boton.disabled = false;
-  }
-});
+  const elementos = (datos.elementos || []).map(e => `- ${e.elemento}: ${e.estado}. ${e.observacion}`).join("\n");
+  const pasos = (datos.pasos || []).map((p, i) => `${i + 1}. ${p}`).join("\n");
+  return `Análisis de tu escritorio (puntaje ${datos.puntaje}/100): ${datos.resumen}\n${elementos}\nQué cambiar primero:\n${pasos}`;
+}

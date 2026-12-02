@@ -6,10 +6,11 @@
 
 body {
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-  background: #18211c;
-  color: #1d2b24;
+  background: #0b0a10;
+  color: #ece9f5;
   height: 100vh;
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
 }
 
 .flot {
@@ -22,7 +23,7 @@ body {
   position: relative;
   flex: 1;
   min-height: 0;
-  background: #18211c;
+  background: radial-gradient(circle at 50% 40%, rgba(139, 92, 246, 0.16), transparent 60%), #07060b;
   overflow: hidden;
 }
 
@@ -41,38 +42,54 @@ body {
   flex-direction: column;
   gap: 2px;
   padding: 10px 12px;
-  border-top: 4px solid #dde5e0;
-  background: #eef1ef;
+  border-top: 3px solid #3a3356;
+  background: #14121c;
+  transition: background 160ms ease, border-color 160ms ease;
 }
 
 .flot-titulo {
-  font-size: 17px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  color: #9a93b0;
+}
+
+.flot-titulo::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
 }
 
 .flot-detalle {
-  font-size: 13px;
-  color: #5f6f67;
+  font-size: 12.5px;
+  color: #9a93b0;
   min-height: 1.3em;
 }
 
 .flot-datos {
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
-  color: #5f6f67;
+  color: #c4b5fd;
   margin-top: 4px;
+  font-variant-numeric: tabular-nums;
 }
 
-.flot.verde .flot-info { background: #e3f4ec; border-color: #2f9e6a; }
-.flot.verde .flot-titulo { color: #2f9e6a; }
-.flot.amarillo .flot-info { background: #fbf1dc; border-color: #d99a1e; }
-.flot.amarillo .flot-titulo { color: #b07a10; }
-.flot.rojo .flot-info { background: #fbe4e2; border-color: #d6453d; }
-.flot.rojo .flot-titulo { color: #d6453d; }
+.flot.verde .flot-info { background: linear-gradient(180deg, rgba(52, 211, 153, 0.12), #14121c); border-color: #34d399; }
+.flot.verde .flot-titulo { color: #34d399; }
+.flot.amarillo .flot-info { background: linear-gradient(180deg, rgba(251, 191, 36, 0.12), #14121c); border-color: #fbbf24; }
+.flot.amarillo .flot-titulo { color: #fbbf24; }
+.flot.rojo .flot-info { background: linear-gradient(180deg, rgba(248, 113, 113, 0.14), #14121c); border-color: #f87171; }
+.flot.rojo .flot-titulo { color: #f87171; }
 
 .flot.alerta .flot-info {
-  background: #d6453d;
+  background: #dc2626;
+  border-color: #fca5a5;
   animation: parpadeo 1.2s ease-in-out infinite;
 }
 

@@ -3,131 +3,250 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b0a10">
   <title>Erguido · Tu coach de postura</title>
   <link rel="stylesheet" href="estilos.css">
 </head>
-<body>
+<body data-pestania="camara">
   <header class="barra">
     <div class="marca">
-      <span class="logo">⬆</span>
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.6"/><path d="M12 9v11M8 12.5l4-2.5 4 2.5"/></svg>
+      </span>
       <div>
         <h1>Erguido</h1>
-        <p>Tu coach de postura con IA. El video nunca sale de tu compu.</p>
+        <p>Tu coach de postura con IA · el video nunca sale de tu compu</p>
       </div>
     </div>
-    <div class="acciones">
-      <button id="btnCamara" class="btn primario">Activar cámara</button>
-      <button id="btnCalibrar" class="btn" disabled>Calibrar postura</button>
-      <button id="btnPausar" class="btn" disabled>Pausar</button>
-      <button id="btnFlotante" class="btn" disabled>Ventana flotante</button>
-    </div>
+
+    <nav class="pestanias" role="tablist" aria-label="Secciones">
+      <button class="pestania activa" role="tab" data-pestania="camara" aria-selected="true">
+        <svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5l5-3v9l-5-3"/></svg>
+        <span>Cámara</span>
+      </button>
+      <button class="pestania" role="tab" data-pestania="sesion" aria-selected="false">
+        <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+        <span>Sesión</span>
+      </button>
+      <button class="pestania" role="tab" data-pestania="coach" aria-selected="false">
+        <svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
+        <span>Coach IA</span>
+      </button>
+      <button class="pestania" role="tab" data-pestania="ajustes" aria-selected="false">
+        <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+        <span>Ajustes</span>
+      </button>
+    </nav>
   </header>
 
-  <main class="grilla">
-    <section class="escena">
-      <div class="video-caja">
-        <video id="video" autoplay playsinline muted></video>
-        <canvas id="lienzo"></canvas>
-        <div id="cartel" class="cartel">Activá la cámara para empezar</div>
-        <div id="alerta" class="alerta oculto"></div>
-        <div id="cuentaCalibracion" class="cuenta oculto"></div>
-      </div>
-      <div class="linea-tiempo">
-        <div class="linea-titulo">
-          <span>Últimos 10 minutos</span>
-          <span class="leyenda"><i class="punto bien"></i>Bien <i class="punto mal"></i>A corregir</span>
-        </div>
-        <canvas id="historial" height="40"></canvas>
-      </div>
+  <main class="contenido">
 
-      <div class="tarjeta escritorio">
-        <span class="etiqueta">Analizar mi escritorio</span>
-        <p class="ayuda">Subí una foto de tu puesto de trabajo y la IA te dice cómo acomodarlo de la forma más sana. Para mejores resultados: sacala de costado, sentado en tu posición habitual, que se vean la pantalla, la silla y el escritorio.</p>
-        <div class="escritorio-fila">
-          <label class="btn subir">
-            Elegir foto
-            <input type="file" id="fotoEscritorio" accept="image/*" hidden>
-          </label>
-          <button id="btnAnalizarEscritorio" class="btn primario" disabled>Analizar escritorio</button>
+    <!-- ============ CÁMARA ============ -->
+    <section class="vista vista-camara activa" data-vista="camara" role="tabpanel">
+      <div class="camara-grilla">
+        <div class="video-caja" id="videoCaja" title="Volver a la cámara">
+          <video id="video" autoplay playsinline muted></video>
+          <canvas id="lienzo"></canvas>
+          <div id="cartel" class="cartel">Activá la cámara para empezar</div>
+          <div id="alerta" class="alerta oculto"></div>
+          <div id="cuentaCalibracion" class="cuenta oculto"></div>
         </div>
-        <p class="privacidad">Solo se envía a la IA esta foto. El video de la cámara nunca sale de tu compu.</p>
-        <img id="vistaEscritorio" class="vista-escritorio oculto" alt="Foto del escritorio">
-        <div id="resultadoEscritorio" class="resultado-escritorio"></div>
+
+        <aside class="lateral">
+          <div class="tarjeta controles">
+            <span class="etiqueta">Controles</span>
+            <button id="btnCamara" class="btn primario ancho">Activar cámara</button>
+            <div class="controles-fila">
+              <button id="btnCalibrar" class="btn" disabled>Calibrar postura</button>
+              <button id="btnPausar" class="btn" disabled>Pausar</button>
+            </div>
+            <button id="btnFlotante" class="btn ancho" disabled>Ventana flotante</button>
+          </div>
+
+          <div id="estado" class="tarjeta estado gris">
+            <span class="etiqueta">Estado</span>
+            <strong id="estadoTexto">Sin calibrar</strong>
+            <p id="estadoDetalle">Sentate derecho y tocá "Calibrar postura".</p>
+          </div>
+
+          <div class="tarjeta linea-tiempo">
+            <div class="linea-titulo">
+              <span class="etiqueta">Últimos 10 minutos</span>
+              <span class="leyenda"><i class="punto bien"></i>Bien <i class="punto mal"></i>A corregir</span>
+            </div>
+            <canvas id="historial" height="40"></canvas>
+          </div>
+        </aside>
       </div>
     </section>
 
-    <aside class="panel">
-      <div id="estado" class="tarjeta estado gris">
-        <span class="etiqueta">Estado</span>
-        <strong id="estadoTexto">Sin calibrar</strong>
-        <p id="estadoDetalle">Sentate derecho y tocá "Calibrar postura".</p>
+    <!-- ============ SESIÓN ============ -->
+    <section class="vista vista-sesion" data-vista="sesion" role="tabpanel">
+      <div class="encabezado-vista">
+        <h2>Tu sesión</h2>
+        <p>Todo lo que Erguido midió desde que calibraste.</p>
       </div>
 
-      <div class="tarjeta">
-        <span class="etiqueta">Sesión</span>
-        <div class="metricas">
-          <div><strong id="puntaje">–</strong><small>Postura correcta</small></div>
-          <div><strong id="tiempo">00:00</strong><small>Tiempo activo</small></div>
-          <div><strong id="alertas">0</strong><small>Correcciones</small></div>
+      <div class="kpis">
+        <div class="kpi destacado">
+          <small>Postura correcta</small>
+          <strong id="puntaje">–</strong>
         </div>
-        <p id="distancia" class="distancia">Distancia a la pantalla: –</p>
-        <ul id="problemas" class="problemas"></ul>
-      </div>
-
-      <div class="tarjeta">
-        <span class="etiqueta">Ajustes</span>
-        <label>Sensibilidad
-          <select id="sensibilidad">
-            <option value="0.7">Baja</option>
-            <option value="1" selected>Media</option>
-            <option value="1.4">Alta</option>
-          </select>
-        </label>
-        <label>Avisar después de
-          <select id="demora">
-            <option value="3">3 segundos</option>
-            <option value="8" selected>8 segundos</option>
-            <option value="20">20 segundos</option>
-          </select>
-        </label>
-        <label>Pausa activa cada
-          <select id="intervaloPausa">
-            <option value="1">1 minuto (demo)</option>
-            <option value="30">30 minutos</option>
-            <option value="45" selected>45 minutos</option>
-            <option value="60">60 minutos</option>
-          </select>
-        </label>
-        <label>Distancia mínima
-          <select id="distanciaMinima">
-            <option value="0">Desactivada</option>
-            <option value="30">30 cm</option>
-            <option value="35">35 cm</option>
-            <option value="40">40 cm</option>
-            <option value="45" selected>45 cm (recomendado)</option>
-            <option value="50">50 cm</option>
-          </select>
-        </label>
-        <label class="check"><input type="checkbox" id="sonido" checked> Sonido en las alertas</label>
-        <label class="check"><input type="checkbox" id="notificaciones"> Notificaciones del sistema</label>
-      </div>
-
-      <div class="tarjeta coach">
-        <span class="etiqueta">Coach IA</span>
-        <p class="ayuda">Analiza las estadísticas de tu sesión (nunca imágenes) y te arma una rutina personalizada.</p>
-        <div class="fila-clave">
-          <input type="password" id="claveIA" placeholder="API key de Gemini">
-          <button id="btnGuardarClave" class="btn chico">Guardar</button>
+        <div class="kpi">
+          <small>Tiempo activo</small>
+          <strong id="tiempo">00:00</strong>
         </div>
-        <button id="btnCoach" class="btn primario ancho">Pedir análisis al coach</button>
-        <div id="respuestaCoach" class="respuesta"></div>
+        <div class="kpi">
+          <small>Correcciones</small>
+          <strong id="alertas">0</strong>
+        </div>
+        <div class="kpi">
+          <small>Pausas activas hechas</small>
+          <strong id="pausasHechas">0</strong>
+        </div>
+        <div class="kpi">
+          <small>Distancia promedio</small>
+          <strong id="distanciaPromedio">–</strong>
+        </div>
+        <div class="kpi">
+          <small>Próxima pausa en</small>
+          <strong id="proximaPausa">–</strong>
+        </div>
       </div>
-    </aside>
+
+      <div class="sesion-grilla">
+        <div class="tarjeta">
+          <span class="etiqueta">Bien vs. a corregir</span>
+          <div class="reparto">
+            <div class="reparto-barra"><i id="barraBien" style="width:0%"></i></div>
+            <div class="reparto-datos">
+              <span><i class="punto bien"></i>Bien <b id="tiempoBien">00:00</b></span>
+              <span><i class="punto mal"></i>A corregir <b id="tiempoMal">00:00</b></span>
+            </div>
+          </div>
+          <p id="distancia" class="distancia">Distancia a la pantalla: –</p>
+        </div>
+
+        <div class="tarjeta">
+          <span class="etiqueta">Problemas detectados</span>
+          <ul id="problemas" class="problemas"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ COACH IA ============ -->
+    <section class="vista vista-coach" data-vista="coach" role="tabpanel">
+      <div class="chat">
+        <div class="chat-cabecera">
+          <span class="avatar" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.6"/><path d="M12 9v11M8 12.5l4-2.5 4 2.5"/></svg>
+          </span>
+          <div>
+            <strong>Coach Erguido</strong>
+            <small>Ve tus estadísticas, nunca tu cámara</small>
+          </div>
+        </div>
+
+        <div id="mensajes" class="mensajes" aria-live="polite"></div>
+
+        <div class="chat-pie">
+          <div id="sugerencias" class="sugerencias">
+            <button class="chip" data-accion="sesion">Analizá mi sesión</button>
+            <button class="chip" data-accion="escritorio">Analizar mi escritorio (foto)</button>
+            <button class="chip" data-texto="Dame 3 estiramientos rápidos para el cuello">Estiramientos para el cuello</button>
+            <button class="chip" data-texto="¿Cómo debería tener la silla y el monitor?">¿Cómo acomodo mi puesto?</button>
+          </div>
+          <form id="formChat" class="compositor">
+            <label class="btn-icono" title="Adjuntar foto de tu escritorio">
+              <svg viewBox="0 0 24 24"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7-7l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/></svg>
+              <input type="file" id="fotoEscritorio" accept="image/*" hidden>
+            </label>
+            <textarea id="entradaChat" rows="1" placeholder="Escribile al coach..."></textarea>
+            <button id="btnEnviar" class="btn-icono enviar" type="submit" title="Enviar">
+              <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
+          </form>
+          <p class="privacidad">Solo se envían tus mensajes, los números de la sesión y la foto que elijas subir.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ AJUSTES ============ -->
+    <section class="vista vista-ajustes" data-vista="ajustes" role="tabpanel">
+      <div class="encabezado-vista">
+        <h2>Ajustes</h2>
+        <p>Se aplican al instante.</p>
+      </div>
+
+      <div class="ajustes-grilla">
+        <div class="tarjeta">
+          <span class="etiqueta">Detección</span>
+          <label class="campo">
+            <span>Sensibilidad<small>Qué tan estricto es con la postura</small></span>
+            <select id="sensibilidad">
+              <option value="0.7">Baja</option>
+              <option value="1" selected>Media</option>
+              <option value="1.4">Alta</option>
+            </select>
+          </label>
+          <label class="campo">
+            <span>Avisar después de<small>Tiempo con mala postura antes de alertar</small></span>
+            <select id="demora">
+              <option value="3">3 segundos</option>
+              <option value="8" selected>8 segundos</option>
+              <option value="20">20 segundos</option>
+            </select>
+          </label>
+          <label class="campo">
+            <span>Distancia mínima<small>A la pantalla</small></span>
+            <select id="distanciaMinima">
+              <option value="0">Desactivada</option>
+              <option value="30">30 cm</option>
+              <option value="35">35 cm</option>
+              <option value="40">40 cm</option>
+              <option value="45" selected>45 cm (recomendado)</option>
+              <option value="50">50 cm</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="tarjeta">
+          <span class="etiqueta">Pausas y avisos</span>
+          <label class="campo">
+            <span>Pausa activa cada<small>Rutina guiada de estiramientos</small></span>
+            <select id="intervaloPausa">
+              <option value="1">1 minuto (demo)</option>
+              <option value="30">30 minutos</option>
+              <option value="45" selected>45 minutos</option>
+              <option value="60">60 minutos</option>
+            </select>
+          </label>
+          <label class="campo interruptor">
+            <span>Sonido en las alertas</span>
+            <input type="checkbox" id="sonido" checked>
+          </label>
+          <label class="campo interruptor">
+            <span>Notificaciones del sistema<small>Te avisa aunque estés en otra app</small></span>
+            <input type="checkbox" id="notificaciones">
+          </label>
+        </div>
+
+        <div class="tarjeta">
+          <span class="etiqueta">Coach IA</span>
+          <p class="ayuda">El coach usa Gemini. La API key se consigue gratis en aistudio.google.com y queda guardada solo en este navegador.</p>
+          <div class="fila-clave">
+            <input type="password" id="claveIA" placeholder="API key de Gemini">
+            <button id="btnGuardarClave" class="btn">Guardar</button>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <div id="modalPausa" class="modal oculto">
     <div class="modal-caja">
-      <h2>Hora de una pausa activa</h2>
+      <span class="etiqueta">Pausa activa</span>
+      <h2>Hora de estirarse</h2>
       <p id="pausaEjercicio" class="ejercicio"></p>
       <p id="pausaDescripcion"></p>
       <div id="pausaReloj" class="reloj">30</div>

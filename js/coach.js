@@ -150,7 +150,33 @@ export async function pedirAnalisis(clave, resumen, alAvisar) {
   return limpiar(texto);
 }
 
-const INSTRUCCIONES_ESCRITORIO = `Sos un especialista en ergonomía de oficina de la app "Erguido".
+const MAX_TURNOS_CHAT = 20;
+
+/**
+ * Charla libre con el coach.
+ * @param {Array<{rol: "usuario"|"coach", texto: string}>} historial conversación completa, el último es el mensaje nuevo
+ * @param {object} resumen estadísticas actuales de la sesión (solo números)
+ */
+export async function conversar(clave, historial, resumen, alAvisar) {
+  const contexto = `${INSTRUCCIONES}
+Respondé lo que te pregunten sobre postura, ergonomía, pausas y bienestar frente a la computadora. Si te preguntan algo fuera de ese tema, redirigí la charla con amabilidad.
+Estas son las estadísticas actuales de la sesión de la persona (pueden estar en cero si todavía no calibró):
+${JSON.stringify(resumen)}`;
+
+  const contents = historial.slice(-MAX_TURNOS_CHAT).map(m => ({
+    role: m.rol === "usuario" ? "user" : "model",
+    parts: [{ text: m.texto }]
+  }));
+
+  const texto = await llamarGemini(clave, {
+    systemInstruction: { parts: [{ text: contexto }] },
+    contents,
+    generationConfig: { temperature: 0.7 }
+  }, alAvisar);
+  return limpiar(texto);
+}
+
+const INSTRUCCIONES_ESCRITORIO =`Sos un especialista en ergonomía de oficina de la app "Erguido".
 Analizás fotos de puestos de trabajo con computadora y recomendás cómo reacomodarlos para que sean más sanos.
 Basate en criterios ergonómicos reconocidos:
 - Monitor: borde superior a la altura de los ojos o apenas por debajo, a un brazo de distancia (unos 50 cm o más), centrado frente a la persona y sin reflejos de ventanas.

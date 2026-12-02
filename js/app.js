@@ -5,9 +5,8 @@ import {
   DrawingUtils
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 import { PROBLEMAS, calcularMetricas, estimarDistancia, estimarDistanciaCara, suavizar, promediar, evaluar } from "./postura.js";
-import { pedirAnalisis } from "./coach.js";
 import { soportaFlotante, abrirFlotante } from "./flotante.js";
-import "./escritorio.js";
+import { iniciarChat } from "./chat.js";
 
 const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
 const MODELO_POSE = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
@@ -16,6 +15,15 @@ const CADA_CUADROS_CARA = 2;
 const CLAVE_STORAGE = "erguido_clave_ia";
 const DISTANCIA_STORAGE = "erguido_distancia_minima";
 const MAX_HISTORIAL = 600;
+const PESTANIA_STORAGE = "erguido_pestania";
+
+const COLORES = {
+  bien: "#34d399",
+  aviso: "#fbbf24",
+  mal: "#f87171",
+  ausente: "#2a2540",
+  iris: "#c4b5fd"
+};
 const LECTURAS_DISTANCIA = 15;
 
 const EJERCICIOS = [
@@ -282,7 +290,7 @@ function procesar(resultado) {
 }
 
 function dibujar(puntos) {
-  const color = estado.enAlerta ? "#d6453d" : estado.problemas.length && estado.base ? "#d99a1e" : "#2f9e6a";
+  const color = estado.enAlerta ? COLORES.mal : estado.problemas.length && estado.base ? COLORES.aviso : COLORES.bien;
   const conexiones = PoseLandmarker.POSE_CONNECTIONS.filter(c => c.start <= 14 && c.end <= 14);
   estado.dibujante.drawConnectors(puntos, conexiones, { color, lineWidth: 4 });
   const clave = [0, 7, 8, 11, 12].map(i => puntos[i]);
@@ -298,7 +306,7 @@ function dibujar(puntos) {
   ctx.setLineDash([]);
   estado.dibujante.drawLandmarks(clave, { color: "#ffffff", fillColor: color, radius: 6 });
   if (estado.iris) {
-    estado.dibujante.drawLandmarks(estado.iris, { color: "#ffffff", fillColor: "#3b82f6", radius: 3 });
+    estado.dibujante.drawLandmarks(estado.iris, { color: "#ffffff", fillColor: COLORES.iris, radius: 3 });
   }
 }
 
@@ -567,16 +575,29 @@ function actualizarPanel() {
   el("puntaje").textContent = estado.segundosActivos ? `${porcentajeBien()}%` : "–";
   el("tiempo").textContent = formatearTiempo(estado.segundosActivos);
   el("alertas").textContent = estado.alertas;
+  el("pausasHechas").textContent = estado.pausasHechas;
+  el("distanciaPromedio").textContent = estado.segundosActivos
+    ? `${Math.round(estado.sumaDistancia / estado.segundosActivos)} cm`
+    : "–";
+  el("proximaPausa").textContent = formatearTiempo(Math.max(ajustes().intervaloPausa - estado.segundosDesdePausa, 0));
+  el("tiempoBien").textContent = formatearTiempo(estado.segundosBien);
+  el("tiempoMal").textContent = formatearTiempo(estado.segundosActivos - estado.segundosBien);
+  el("barraBien").style.width = `${porcentajeBien()}%`;
 
   const lista = el("problemas");
   lista.innerHTML = "";
-  Object.entries(estado.segundosPorProblema)
+  Object.keys(PROBLEMAS)
+    .map(clave => [clave, estado.segundosPorProblema[clave] || 0, estado.alertasPorProblema[clave] || 0])
+    .filter(([, segundos, alertas]) => segundos > 0 || alertas > 0)
     .sort((a, b) => b[1] - a[1])
-    .forEach(([clave, segundos]) => {
+    .forEach(([clave, segundos, alertas]) => {
+      const porcentaje = estado.segundosActivos ? Math.round((segundos / estado.segundosActivos) * 100) : 0;
       const item = document.createElement("li");
-      item.innerHTML = `<span></span><span></span>`;
-      item.children[0].textContent = PROBLEMAS[clave].titulo;
-      item.children[1].textContent = formatearTiempo(segundos);
+      item.innerHTML = `<div class="problema-fila"><span></span><span></span></div><div class="problema-barra"><i></i></div>`;
+      const [titulo, datos] = item.firstElementChild.children;
+      titulo.textContent = PROBLEMAS[clave].titulo;
+      datos.textContent = `${formatearTiempo(segundos)} · ${porcentaje}% · ${alertas} ${alertas === 1 ? "aviso" : "avisos"}`;
+      item.querySelector(".problema-barra i").style.width = `${porcentaje}%`;
       lista.appendChild(item);
     });
 }
@@ -590,7 +611,7 @@ function dibujarHistorial() {
   }
   historialCtx.clearRect(0, 0, ancho, alto);
   const anchoBarra = ancho / MAX_HISTORIAL;
-  const colores = { bien: "#2f9e6a", mal: "#d6453d", ausente: "#dde5e0" };
+  const colores = { bien: COLORES.bien, mal: COLORES.mal, ausente: COLORES.ausente };
   estado.historial.forEach((valor, i) => {
     historialCtx.fillStyle = colores[valor];
     historialCtx.fillRect(i * anchoBarra, 0, Math.ceil(anchoBarra), alto);
@@ -664,34 +685,6 @@ function resumenSesion() {
   };
 }
 
-async function consultarCoach() {
-  const salida = el("respuestaCoach");
-  const clave = el("claveIA").value.trim() || localStorage.getItem(CLAVE_STORAGE);
-  if (!clave) {
-    salida.classList.remove("cargando");
-    salida.textContent = "Primero cargá tu API key de Gemini (se consigue gratis en aistudio.google.com).";
-    return;
-  }
-  if (estado.segundosActivos < 30) {
-    salida.classList.remove("cargando");
-    salida.textContent = "Necesito al menos 30 segundos de sesión calibrada para analizar algo.";
-    return;
-  }
-
-  const boton = el("btnCoach");
-  boton.disabled = true;
-  salida.classList.add("cargando");
-  salida.textContent = "El coach está analizando tu sesión...";
-  try {
-    salida.textContent = await pedirAnalisis(clave, resumenSesion(), aviso => salida.textContent = aviso);
-  } catch (error) {
-    salida.textContent = error.message;
-  } finally {
-    salida.classList.remove("cargando");
-    boton.disabled = false;
-  }
-}
-
 function guardarClave() {
   const clave = el("claveIA").value.trim();
   if (!clave) {
@@ -726,11 +719,44 @@ el("btnCalibrar").addEventListener("click", calibrar);
 el("btnPausar").addEventListener("click", alternarPausa);
 el("btnSiguiente").addEventListener("click", siguienteEjercicio);
 el("btnSaltar").addEventListener("click", cerrarPausa);
-el("btnCoach").addEventListener("click", consultarCoach);
 el("btnGuardarClave").addEventListener("click", guardarClave);
 el("notificaciones").addEventListener("change", pedirPermisoNotificaciones);
 el("btnFlotante").addEventListener("click", alternarFlotante);
 window.addEventListener("resize", dibujarHistorial);
+
+function mostrarPestania(nombre) {
+  document.body.dataset.pestania = nombre;
+  document.querySelectorAll(".pestania").forEach(boton => {
+    const activa = boton.dataset.pestania === nombre;
+    boton.classList.toggle("activa", activa);
+    boton.setAttribute("aria-selected", String(activa));
+  });
+  document.querySelectorAll(".vista").forEach(vista => {
+    vista.classList.toggle("activa", vista.dataset.vista === nombre);
+  });
+  localStorage.setItem(PESTANIA_STORAGE, nombre);
+  // El canvas del historial mide 0 px mientras está oculto: se redibuja al volver.
+  requestAnimationFrame(dibujarHistorial);
+  if (estado.camaraActiva && video.paused && !estado.flotante) {
+    video.play().catch(() => {});
+  }
+}
+
+document.querySelectorAll(".pestania").forEach(boton => {
+  boton.addEventListener("click", () => mostrarPestania(boton.dataset.pestania));
+});
+el("videoCaja").addEventListener("click", () => {
+  if (document.body.dataset.pestania !== "camara") {
+    mostrarPestania("camara");
+  }
+});
+mostrarPestania(localStorage.getItem(PESTANIA_STORAGE) || "camara");
+
+iniciarChat({
+  resumen: resumenSesion,
+  segundosActivos: () => estado.segundosActivos,
+  irA: mostrarPestania
+});
 
 if (!soportaFlotante()) {
   el("btnFlotante").title = "La ventana flotante está disponible en Chrome y Edge de escritorio";
