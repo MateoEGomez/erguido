@@ -24,6 +24,27 @@ export function estimarDistancia(puntos, ancho, alto) {
   return (DISTANCIA_OJOS_CM * focalPx) / separacionPx;
 }
 
+const IRIS_IZQ = 468;
+const IRIS_DER = 473;
+
+export function estimarDistanciaCara(puntosCara, ancho, alto) {
+  const izq = puntosCara[IRIS_IZQ];
+  const der = puntosCara[IRIS_DER];
+  if (!izq || !der) {
+    return null;
+  }
+  const separacionPx = Math.hypot(
+    (izq.x - der.x) * ancho,
+    (izq.y - der.y) * alto,
+    (izq.z - der.z) * ancho
+  );
+  if (separacionPx < 1) {
+    return null;
+  }
+  const focalPx = (ancho / 2) / Math.tan((CAMPO_VISION_GRADOS / 2) * Math.PI / 180);
+  return (DISTANCIA_OJOS_CM * focalPx) / separacionPx;
+}
+
 export const PROBLEMAS = {
   encorvado: {
     titulo: "Encorvado / cabeza adelantada",
@@ -115,7 +136,7 @@ export function promediar(muestras) {
   return resultado;
 }
 
-export function evaluar(actual, base, sensibilidad) {
+export function evaluar(actual, base, sensibilidad, cercaAntes = false) {
   const problemas = [];
 
   const caidaCuello = actual.cuello < base.cuello * (1 - 0.15 / sensibilidad);
@@ -125,7 +146,8 @@ export function evaluar(actual, base, sensibilidad) {
   }
 
   const masGrandeQueBase = actual.anchoHombros > base.anchoHombros * (1 + 0.18 / sensibilidad);
-  if (masGrandeQueBase || actual.distanciaCm < DISTANCIA_MINIMA) {
+  const limiteDistancia = cercaAntes ? DISTANCIA_MINIMA + 3 : DISTANCIA_MINIMA;
+  if (masGrandeQueBase || actual.distanciaCm < limiteDistancia) {
     problemas.push("cerca");
   }
 

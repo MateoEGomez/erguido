@@ -1,16 +1,20 @@
 import {
   PoseLandmarker,
+  FaceLandmarker,
   FilesetResolver,
   DrawingUtils
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-import { PROBLEMAS, DISTANCIA_MINIMA, calcularMetricas, estimarDistancia, suavizar, promediar, evaluar } from "./postura.js";
+import { PROBLEMAS, DISTANCIA_MINIMA, calcularMetricas, estimarDistancia, estimarDistanciaCara, suavizar, promediar, evaluar } from "./postura.js";
 import { pedirAnalisis } from "./coach.js";
 import { soportaFlotante, abrirFlotante } from "./flotante.js";
 
 const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
 const MODELO_POSE = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+const MODELO_CARA = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+const CADA_CUADROS_CARA = 2;
 const CLAVE_STORAGE = "erguido_clave_ia";
 const MAX_HISTORIAL = 600;
+const LECTURAS_DISTANCIA = 15;
 
 const EJERCICIOS = [
   { nombre: "Rotación de cuello", descripcion: "Girá la cabeza lento hacia un lado y al otro, sin forzar.", segundos: 30 },
@@ -29,6 +33,10 @@ const historialCtx = historialCanvas.getContext("2d");
 
 const estado = {
   detector: null,
+  detectorCara: null,
+  cuadro: 0,
+  distanciaCara: null,
+  iris: null,
   dibujante: null,
   camaraActiva: false,
   pausado: false,
@@ -49,6 +57,9 @@ const estado = {
   segundosDesdePausa: 0,
   pausasHechas: 0,
   sumaDistancia: 0,
+  lecturasDistancia: [],
+  distanciaFiltrada: null,
+  ultimaDistanciaMostrada: 0,
   ultimoTiempoVideo: -1,
   ultimoTic: 0,
   generacion: 0,
@@ -80,6 +91,15 @@ async function activarCamara() {
         numPoses: 1
       });
       estado.dibujante = new DrawingUtils(ctx);
+      try {
+        estado.detectorCara = await FaceLandmarker.createFromOptions(archivos, {
+          baseOptions: { modelAssetPath: MODELO_CARA, delegate: "GPU" },
+          runningMode: "VIDEO",
+          numFaces: 1
+        });
+      } catch (error) {
+        console.warn("No se pudo cargar el modelo de cara, se usa la estimación por pose", error);
+      }
     }
 
     el("cartel").textContent = "Pidiendo permiso para la cámara...";
@@ -117,6 +137,10 @@ function bucle(generacion = estado.generacion) {
   const seguir = () => bucle(generacion);
   if (!estado.pausado && video.currentTime !== estado.ultimoTiempoVideo) {
     estado.ultimoTiempoVideo = video.currentTime;
+    estado.cuadro++;
+    if (estado.detectorCara && estado.cuadro % CADA_CUADROS_CARA === 0) {
+      medirCara();
+    }
     const resultado = estado.detector.detectForVideo(video, performance.now());
     procesar(resultado);
   }
@@ -139,17 +163,32 @@ function bucle(generacion = estado.generacion) {
   }
 }
 
+function medirCara() {
+  const resultado = estado.detectorCara.detectForVideo(video, performance.now());
+  const puntosCara = resultado.faceLandmarks?.[0];
+  if (!puntosCara) {
+    estado.distanciaCara = null;
+    estado.iris = null;
+    return;
+  }
+  estado.distanciaCara = estimarDistanciaCara(puntosCara, lienzo.width, lienzo.height);
+  estado.iris = [puntosCara[468], puntosCara[473]];
+}
+
 function procesar(resultado) {
   ctx.clearRect(0, 0, lienzo.width, lienzo.height);
   const puntos = resultado.landmarks?.[0];
   const nuevas = puntos ? calcularMetricas(puntos, lienzo.width, lienzo.height) : null;
+  if (nuevas && estado.distanciaCara !== null) {
+    nuevas.distanciaCm = estado.distanciaCara;
+  }
 
   if (!nuevas) {
     estado.presente = false;
     estado.metricas = null;
     estado.inicioProblema = null;
     salirDeAlerta();
-    const distanciaCara = puntos ? estimarDistancia(puntos, lienzo.width, lienzo.height) : null;
+    const distanciaCara = filtrarDistancia(estado.distanciaCara ?? (puntos ? estimarDistancia(puntos, lienzo.width, lienzo.height) : null));
     mostrarDistancia(distanciaCara);
     if (estado.calibrando) {
       return;
@@ -166,6 +205,7 @@ function procesar(resultado) {
 
   estado.presente = true;
   estado.metricas = suavizar(estado.metricas, nuevas);
+  estado.metricas.distanciaCm = filtrarDistancia(nuevas.distanciaCm);
   mostrarDistancia(estado.metricas.distanciaCm);
   dibujar(puntos);
 
@@ -177,7 +217,7 @@ function procesar(resultado) {
     return;
   }
 
-  estado.problemas = evaluar(estado.metricas, estado.base, ajustes().sensibilidad);
+  estado.problemas = evaluar(estado.metricas, estado.base, ajustes().sensibilidad, estado.problemas.includes("cerca"));
   actualizarAlertas();
 }
 
@@ -197,6 +237,9 @@ function dibujar(puntos) {
   ctx.stroke();
   ctx.setLineDash([]);
   estado.dibujante.drawLandmarks(clave, { color: "#ffffff", fillColor: color, radius: 6 });
+  if (estado.iris) {
+    estado.dibujante.drawLandmarks(estado.iris, { color: "#ffffff", fillColor: "#3b82f6", radius: 3 });
+  }
 }
 
 function actualizarAlertas() {
@@ -263,6 +306,24 @@ function sonar() {
   });
 }
 
+function filtrarDistancia(centimetros) {
+  if (centimetros === null) {
+    estado.lecturasDistancia = [];
+    estado.distanciaFiltrada = null;
+    return null;
+  }
+  estado.lecturasDistancia.push(centimetros);
+  if (estado.lecturasDistancia.length > LECTURAS_DISTANCIA) {
+    estado.lecturasDistancia.shift();
+  }
+  const ordenadas = [...estado.lecturasDistancia].sort((a, b) => a - b);
+  const mediana = ordenadas[Math.floor(ordenadas.length / 2)];
+  estado.distanciaFiltrada = estado.distanciaFiltrada === null
+    ? mediana
+    : estado.distanciaFiltrada + (mediana - estado.distanciaFiltrada) * 0.08;
+  return estado.distanciaFiltrada;
+}
+
 function mostrarDistancia(centimetros) {
   const etiqueta = el("distancia");
   if (centimetros === null) {
@@ -270,6 +331,11 @@ function mostrarDistancia(centimetros) {
     etiqueta.textContent = "Distancia a la pantalla: –";
     return;
   }
+  const ahora = performance.now();
+  if (ahora - estado.ultimaDistanciaMostrada < 500) {
+    return;
+  }
+  estado.ultimaDistanciaMostrada = ahora;
   etiqueta.className = centimetros < DISTANCIA_MINIMA ? "distancia mal" : "distancia bien";
   etiqueta.textContent = `Distancia a la pantalla: ~${Math.round(centimetros)} cm (ideal 50–70)`;
 }
