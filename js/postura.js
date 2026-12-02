@@ -1,0 +1,141 @@
+const NARIZ = 0;
+const OJO_IZQ = 2;
+const OJO_DER = 5;
+const OREJA_IZQ = 7;
+const OREJA_DER = 8;
+const HOMBRO_IZQ = 11;
+const HOMBRO_DER = 12;
+
+export const DISTANCIA_MINIMA = 45;
+const DISTANCIA_OJOS_CM = 6.3;
+const CAMPO_VISION_GRADOS = 62;
+
+export function estimarDistancia(puntos, ancho, alto) {
+  const ojoIzq = puntos[OJO_IZQ];
+  const ojoDer = puntos[OJO_DER];
+  if ((ojoIzq.visibility ?? 1) < 0.5 || (ojoDer.visibility ?? 1) < 0.5) {
+    return null;
+  }
+  const separacionPx = Math.hypot((ojoIzq.x - ojoDer.x) * ancho, (ojoIzq.y - ojoDer.y) * alto);
+  if (separacionPx < 1) {
+    return null;
+  }
+  const focalPx = (ancho / 2) / Math.tan((CAMPO_VISION_GRADOS / 2) * Math.PI / 180);
+  return (DISTANCIA_OJOS_CM * focalPx) / separacionPx;
+}
+
+export const PROBLEMAS = {
+  encorvado: {
+    titulo: "Encorvado / cabeza adelantada",
+    consejo: "Llevá los hombros hacia atrás y estirá la nuca"
+  },
+  cerca: {
+    titulo: "Muy cerca de la pantalla",
+    consejo: "Alejate de la pantalla: lo ideal es 50–70 cm, un brazo de distancia"
+  },
+  hombros: {
+    titulo: "Hombros desnivelados",
+    consejo: "Apoyá bien la espalda y nivelá los hombros"
+  },
+  cabeza: {
+    titulo: "Cabeza inclinada",
+    consejo: "Enderezá la cabeza, mirá al frente"
+  }
+};
+
+function punto(puntos, indice, ancho, alto) {
+  const p = puntos[indice];
+  return { x: p.x * ancho, y: p.y * alto, visible: p.visibility ?? 1 };
+}
+
+function distancia(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function medio(a, b) {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+function inclinacion(a, b) {
+  const izquierdo = a.x < b.x ? a : b;
+  const derecho = a.x < b.x ? b : a;
+  return Math.atan2(derecho.y - izquierdo.y, derecho.x - izquierdo.x) * 180 / Math.PI;
+}
+
+export function calcularMetricas(puntos, ancho, alto) {
+  const hombroIzq = punto(puntos, HOMBRO_IZQ, ancho, alto);
+  const hombroDer = punto(puntos, HOMBRO_DER, ancho, alto);
+  const orejaIzq = punto(puntos, OREJA_IZQ, ancho, alto);
+  const orejaDer = punto(puntos, OREJA_DER, ancho, alto);
+  const nariz = punto(puntos, NARIZ, ancho, alto);
+
+  if (hombroIzq.visible < 0.5 || hombroDer.visible < 0.5 || nariz.visible < 0.5) {
+    return null;
+  }
+
+  const anchoHombros = distancia(hombroIzq, hombroDer);
+  if (anchoHombros < 20) {
+    return null;
+  }
+
+  const distanciaCm = estimarDistancia(puntos, ancho, alto);
+  if (distanciaCm === null) {
+    return null;
+  }
+
+  const centroHombros = medio(hombroIzq, hombroDer);
+  const centroOrejas = medio(orejaIzq, orejaDer);
+
+  return {
+    distanciaCm,
+    anchoHombros,
+    cuello: (centroHombros.y - centroOrejas.y) / anchoHombros,
+    nariz: (centroHombros.y - nariz.y) / anchoHombros,
+    incHombros: inclinacion(hombroIzq, hombroDer),
+    incCabeza: inclinacion(orejaIzq, orejaDer)
+  };
+}
+
+export function suavizar(anterior, nuevo, factor = 0.3) {
+  if (!anterior) {
+    return { ...nuevo };
+  }
+  const resultado = {};
+  for (const clave in nuevo) {
+    resultado[clave] = anterior[clave] + (nuevo[clave] - anterior[clave]) * factor;
+  }
+  return resultado;
+}
+
+export function promediar(muestras) {
+  const resultado = {};
+  for (const clave in muestras[0]) {
+    resultado[clave] = muestras.reduce((suma, m) => suma + m[clave], 0) / muestras.length;
+  }
+  return resultado;
+}
+
+export function evaluar(actual, base, sensibilidad) {
+  const problemas = [];
+
+  const caidaCuello = actual.cuello < base.cuello * (1 - 0.15 / sensibilidad);
+  const caidaNariz = actual.nariz < base.nariz * (1 - 0.18 / sensibilidad);
+  if (caidaCuello || caidaNariz) {
+    problemas.push("encorvado");
+  }
+
+  const masGrandeQueBase = actual.anchoHombros > base.anchoHombros * (1 + 0.18 / sensibilidad);
+  if (masGrandeQueBase || actual.distanciaCm < DISTANCIA_MINIMA) {
+    problemas.push("cerca");
+  }
+
+  if (Math.abs(actual.incHombros - base.incHombros) > 7 / sensibilidad) {
+    problemas.push("hombros");
+  }
+
+  if (Math.abs(actual.incCabeza - base.incCabeza) > 11 / sensibilidad) {
+    problemas.push("cabeza");
+  }
+
+  return problemas;
+}

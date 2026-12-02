@@ -1,0 +1,521 @@
+import {
+  PoseLandmarker,
+  FilesetResolver,
+  DrawingUtils
+} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+import { PROBLEMAS, DISTANCIA_MINIMA, calcularMetricas, estimarDistancia, suavizar, promediar, evaluar } from "./postura.js";
+import { pedirAnalisis } from "./coach.js";
+
+const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+const MODELO_POSE = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+const CLAVE_STORAGE = "erguido_clave_ia";
+const MAX_HISTORIAL = 600;
+
+const EJERCICIOS = [
+  { nombre: "Rotación de cuello", descripcion: "Girá la cabeza lento hacia un lado y al otro, sin forzar.", segundos: 30 },
+  { nombre: "Retracción de mentón", descripcion: "Llevá el mentón hacia atrás como haciendo papada. Sostené 3 segundos y soltá.", segundos: 30 },
+  { nombre: "Círculos de hombros", descripcion: "Hacé círculos grandes con los hombros, hacia atrás.", segundos: 30 },
+  { nombre: "Apertura de pecho", descripcion: "Entrelazá las manos detrás de la espalda y abrí el pecho.", segundos: 30 },
+  { nombre: "Descanso visual 20-20-20", descripcion: "Mirá algo a 6 metros de distancia durante 20 segundos.", segundos: 20 }
+];
+
+const el = id => document.getElementById(id);
+const video = el("video");
+const lienzo = el("lienzo");
+const ctx = lienzo.getContext("2d");
+const historialCanvas = el("historial");
+const historialCtx = historialCanvas.getContext("2d");
+
+const estado = {
+  detector: null,
+  dibujante: null,
+  camaraActiva: false,
+  pausado: false,
+  metricas: null,
+  base: null,
+  calibrando: false,
+  muestras: [],
+  problemas: [],
+  presente: false,
+  inicioProblema: null,
+  enAlerta: false,
+  segundosActivos: 0,
+  segundosBien: 0,
+  alertas: 0,
+  segundosPorProblema: {},
+  alertasPorProblema: {},
+  historial: [],
+  segundosDesdePausa: 0,
+  pausasHechas: 0,
+  sumaDistancia: 0,
+  ultimoTiempoVideo: -1,
+  audio: null
+};
+
+function ajustes() {
+  return {
+    sensibilidad: parseFloat(el("sensibilidad").value),
+    demora: parseInt(el("demora").value, 10) * 1000,
+    intervaloPausa: parseInt(el("intervaloPausa").value, 10) * 60,
+    sonido: el("sonido").checked,
+    notificaciones: el("notificaciones").checked
+  };
+}
+
+async function activarCamara() {
+  const boton = el("btnCamara");
+  boton.disabled = true;
+  el("cartel").textContent = "Cargando modelo de detección...";
+
+  try {
+    if (!estado.detector) {
+      const archivos = await FilesetResolver.forVisionTasks(WASM);
+      estado.detector = await PoseLandmarker.createFromOptions(archivos, {
+        baseOptions: { modelAssetPath: MODELO_POSE, delegate: "GPU" },
+        runningMode: "VIDEO",
+        numPoses: 1
+      });
+      estado.dibujante = new DrawingUtils(ctx);
+    }
+
+    el("cartel").textContent = "Pidiendo permiso para la cámara...";
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: 640, height: 480, facingMode: "user" },
+      audio: false
+    });
+    video.srcObject = stream;
+    await new Promise(resolver => video.onloadeddata = resolver);
+
+    lienzo.width = video.videoWidth;
+    lienzo.height = video.videoHeight;
+    estado.camaraActiva = true;
+    el("cartel").classList.add("oculto");
+    boton.textContent = "Cámara activa";
+    el("btnCalibrar").disabled = false;
+    el("btnPausar").disabled = false;
+    mostrarEstado("gris", "Sin calibrar", "Sentate derecho, mirá la pantalla y tocá \"Calibrar postura\".");
+    bucle();
+  } catch (error) {
+    console.error(error);
+    boton.disabled = false;
+    el("cartel").textContent = error.name === "NotAllowedError"
+      ? "No diste permiso para usar la cámara. Habilitalo en el navegador y probá de nuevo."
+      : "No se pudo iniciar la detección. Revisá la conexión y la cámara.";
+  }
+}
+
+function bucle() {
+  if (!estado.camaraActiva) {
+    return;
+  }
+  if (!estado.pausado && video.currentTime !== estado.ultimoTiempoVideo) {
+    estado.ultimoTiempoVideo = video.currentTime;
+    const resultado = estado.detector.detectForVideo(video, performance.now());
+    procesar(resultado);
+  }
+  if (document.hidden) {
+    setTimeout(bucle, 500);
+  } else {
+    requestAnimationFrame(bucle);
+  }
+}
+
+function procesar(resultado) {
+  ctx.clearRect(0, 0, lienzo.width, lienzo.height);
+  const puntos = resultado.landmarks?.[0];
+  const nuevas = puntos ? calcularMetricas(puntos, lienzo.width, lienzo.height) : null;
+
+  if (!nuevas) {
+    estado.presente = false;
+    estado.metricas = null;
+    estado.inicioProblema = null;
+    salirDeAlerta();
+    const distanciaCara = puntos ? estimarDistancia(puntos, lienzo.width, lienzo.height) : null;
+    mostrarDistancia(distanciaCara);
+    if (estado.calibrando) {
+      return;
+    }
+    if (distanciaCara !== null && distanciaCara < DISTANCIA_MINIMA) {
+      mostrarEstado("rojo", "Demasiado cerca", `Estás a unos ${Math.round(distanciaCara)} cm. Alejate a 50–70 cm.`);
+      el("alerta").textContent = "Alejate de la pantalla: lo ideal es un brazo de distancia";
+      el("alerta").classList.remove("oculto");
+    } else {
+      mostrarEstado("gris", "No te veo", "Ubicate de frente a la cámara, con los hombros a la vista.");
+    }
+    return;
+  }
+
+  estado.presente = true;
+  estado.metricas = suavizar(estado.metricas, nuevas);
+  mostrarDistancia(estado.metricas.distanciaCm);
+  dibujar(puntos);
+
+  if (estado.calibrando) {
+    estado.muestras.push(nuevas);
+    return;
+  }
+  if (!estado.base) {
+    return;
+  }
+
+  estado.problemas = evaluar(estado.metricas, estado.base, ajustes().sensibilidad);
+  actualizarAlertas();
+}
+
+function dibujar(puntos) {
+  const color = estado.enAlerta ? "#d6453d" : estado.problemas.length && estado.base ? "#d99a1e" : "#2f9e6a";
+  const conexiones = PoseLandmarker.POSE_CONNECTIONS.filter(c => c.start <= 14 && c.end <= 14);
+  estado.dibujante.drawConnectors(puntos, conexiones, { color, lineWidth: 4 });
+  const clave = [0, 7, 8, 11, 12].map(i => puntos[i]);
+  const centroHombros = { x: (puntos[11].x + puntos[12].x) / 2, y: (puntos[11].y + puntos[12].y) / 2 };
+  const centroOrejas = { x: (puntos[7].x + puntos[8].x) / 2, y: (puntos[7].y + puntos[8].y) / 2 };
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 4;
+  ctx.setLineDash([8, 6]);
+  ctx.beginPath();
+  ctx.moveTo(centroHombros.x * lienzo.width, centroHombros.y * lienzo.height);
+  ctx.lineTo(centroOrejas.x * lienzo.width, centroOrejas.y * lienzo.height);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  estado.dibujante.drawLandmarks(clave, { color: "#ffffff", fillColor: color, radius: 6 });
+}
+
+function actualizarAlertas() {
+  if (estado.problemas.length === 0) {
+    estado.inicioProblema = null;
+    salirDeAlerta();
+    mostrarEstado("verde", "Buena postura", "¡Seguí así!");
+    return;
+  }
+
+  const ahora = performance.now();
+  if (!estado.inicioProblema) {
+    estado.inicioProblema = ahora;
+  }
+  const consejo = PROBLEMAS[estado.problemas[0]].consejo;
+  const titulos = estado.problemas.map(p => PROBLEMAS[p].titulo).join(" · ");
+
+  if (ahora - estado.inicioProblema >= ajustes().demora) {
+    if (!estado.enAlerta) {
+      entrarEnAlerta();
+    }
+    el("alerta").textContent = consejo;
+    mostrarEstado("rojo", "Corregí tu postura", titulos);
+  } else {
+    mostrarEstado("amarillo", "Ojo con la postura", titulos);
+  }
+}
+
+function entrarEnAlerta() {
+  estado.enAlerta = true;
+  estado.alertas++;
+  for (const problema of estado.problemas) {
+    estado.alertasPorProblema[problema] = (estado.alertasPorProblema[problema] || 0) + 1;
+  }
+  el("alerta").classList.remove("oculto");
+  const opciones = ajustes();
+  if (opciones.sonido) {
+    sonar();
+  }
+  if (opciones.notificaciones && document.hidden && Notification.permission === "granted") {
+    new Notification("Erguido", { body: PROBLEMAS[estado.problemas[0]].consejo });
+  }
+}
+
+function salirDeAlerta() {
+  estado.enAlerta = false;
+  el("alerta").classList.add("oculto");
+}
+
+function sonar() {
+  if (!estado.audio) {
+    estado.audio = new AudioContext();
+  }
+  const audio = estado.audio;
+  [0, 0.22].forEach(retraso => {
+    const oscilador = audio.createOscillator();
+    const volumen = audio.createGain();
+    oscilador.frequency.value = 660;
+    volumen.gain.setValueAtTime(0.15, audio.currentTime + retraso);
+    volumen.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + retraso + 0.18);
+    oscilador.connect(volumen).connect(audio.destination);
+    oscilador.start(audio.currentTime + retraso);
+    oscilador.stop(audio.currentTime + retraso + 0.2);
+  });
+}
+
+function mostrarDistancia(centimetros) {
+  const etiqueta = el("distancia");
+  if (centimetros === null) {
+    etiqueta.className = "distancia";
+    etiqueta.textContent = "Distancia a la pantalla: –";
+    return;
+  }
+  etiqueta.className = centimetros < DISTANCIA_MINIMA ? "distancia mal" : "distancia bien";
+  etiqueta.textContent = `Distancia a la pantalla: ~${Math.round(centimetros)} cm (ideal 50–70)`;
+}
+
+function mostrarEstado(color, titulo, detalle) {
+  const tarjeta = el("estado");
+  tarjeta.className = `tarjeta estado ${color}`;
+  el("estadoTexto").textContent = titulo;
+  el("estadoDetalle").textContent = detalle;
+}
+
+function calibrar() {
+  if (estado.calibrando) {
+    return;
+  }
+  estado.calibrando = true;
+  estado.base = null;
+  salirDeAlerta();
+  const cuenta = el("cuentaCalibracion");
+  cuenta.classList.remove("oculto");
+  let restante = 3;
+  cuenta.textContent = `Sentate derecho y mirá la pantalla\n${restante}`;
+  mostrarEstado("gris", "Calibrando...", "Quedate quieto con tu mejor postura.");
+
+  const intervalo = setInterval(() => {
+    restante--;
+    if (restante > 0) {
+      cuenta.textContent = `Sentate derecho y mirá la pantalla\n${restante}`;
+      return;
+    }
+    clearInterval(intervalo);
+    cuenta.textContent = "Midiendo...";
+    estado.muestras = [];
+    setTimeout(terminarCalibracion, 2000);
+  }, 1000);
+}
+
+function terminarCalibracion() {
+  estado.calibrando = false;
+  el("cuentaCalibracion").classList.add("oculto");
+  if (estado.muestras.length < 10) {
+    mostrarEstado("gris", "No pude calibrar", "Asegurate de que se vean tu cara y tus hombros, y probá de nuevo.");
+    return;
+  }
+  estado.base = promediar(estado.muestras);
+  estado.metricas = { ...estado.base };
+  el("btnCalibrar").textContent = "Recalibrar";
+  if (estado.base.distanciaCm < DISTANCIA_MINIMA) {
+    mostrarEstado("amarillo", "Calibraste muy cerca", `Estabas a unos ${Math.round(estado.base.distanciaCm)} cm. Alejate a 50–70 cm y tocá "Recalibrar".`);
+    return;
+  }
+  mostrarEstado("verde", "Buena postura", "Calibración lista. Te aviso si te desarmás.");
+}
+
+function alternarPausa() {
+  estado.pausado = !estado.pausado;
+  el("btnPausar").textContent = estado.pausado ? "Reanudar" : "Pausar";
+  if (estado.pausado) {
+    salirDeAlerta();
+    estado.inicioProblema = null;
+    ctx.clearRect(0, 0, lienzo.width, lienzo.height);
+    mostrarEstado("gris", "En pausa", "La detección está detenida.");
+  }
+}
+
+function tic() {
+  const midiendo = estado.camaraActiva && !estado.pausado && estado.base && !estado.calibrando;
+  if (!midiendo) {
+    return;
+  }
+
+  let valor = "ausente";
+  if (estado.presente) {
+    estado.segundosActivos++;
+    estado.segundosDesdePausa++;
+    estado.sumaDistancia += estado.metricas.distanciaCm;
+    if (estado.problemas.length === 0) {
+      estado.segundosBien++;
+      valor = "bien";
+    } else {
+      valor = "mal";
+      for (const problema of estado.problemas) {
+        estado.segundosPorProblema[problema] = (estado.segundosPorProblema[problema] || 0) + 1;
+      }
+    }
+  }
+  estado.historial.push(valor);
+  if (estado.historial.length > MAX_HISTORIAL) {
+    estado.historial.shift();
+  }
+
+  actualizarPanel();
+  dibujarHistorial();
+
+  if (estado.segundosDesdePausa >= ajustes().intervaloPausa && el("modalPausa").classList.contains("oculto")) {
+    abrirPausa();
+  }
+}
+
+function formatearTiempo(segundos) {
+  const m = String(Math.floor(segundos / 60)).padStart(2, "0");
+  const s = String(segundos % 60).padStart(2, "0");
+  return `${m}:${s}`;
+}
+
+function porcentajeBien() {
+  return estado.segundosActivos ? Math.round((estado.segundosBien / estado.segundosActivos) * 100) : 0;
+}
+
+function actualizarPanel() {
+  el("puntaje").textContent = estado.segundosActivos ? `${porcentajeBien()}%` : "–";
+  el("tiempo").textContent = formatearTiempo(estado.segundosActivos);
+  el("alertas").textContent = estado.alertas;
+
+  const lista = el("problemas");
+  lista.innerHTML = "";
+  Object.entries(estado.segundosPorProblema)
+    .sort((a, b) => b[1] - a[1])
+    .forEach(([clave, segundos]) => {
+      const item = document.createElement("li");
+      item.innerHTML = `<span></span><span></span>`;
+      item.children[0].textContent = PROBLEMAS[clave].titulo;
+      item.children[1].textContent = formatearTiempo(segundos);
+      lista.appendChild(item);
+    });
+}
+
+function dibujarHistorial() {
+  const ancho = historialCanvas.clientWidth;
+  const alto = historialCanvas.clientHeight;
+  if (historialCanvas.width !== ancho) {
+    historialCanvas.width = ancho;
+    historialCanvas.height = alto;
+  }
+  historialCtx.clearRect(0, 0, ancho, alto);
+  const anchoBarra = ancho / MAX_HISTORIAL;
+  const colores = { bien: "#2f9e6a", mal: "#d6453d", ausente: "#dde5e0" };
+  estado.historial.forEach((valor, i) => {
+    historialCtx.fillStyle = colores[valor];
+    historialCtx.fillRect(i * anchoBarra, 0, Math.ceil(anchoBarra), alto);
+  });
+}
+
+let pausaActual = { indice: 0, restante: 0, intervalo: null };
+
+function abrirPausa() {
+  el("modalPausa").classList.remove("oculto");
+  pausaActual.indice = 0;
+  mostrarEjercicio();
+  if (ajustes().sonido) {
+    sonar();
+  }
+  if (ajustes().notificaciones && document.hidden && Notification.permission === "granted") {
+    new Notification("Erguido", { body: "Hora de una pausa activa de 2 minutos" });
+  }
+}
+
+function mostrarEjercicio() {
+  clearInterval(pausaActual.intervalo);
+  const ejercicio = EJERCICIOS[pausaActual.indice];
+  el("pausaEjercicio").textContent = `${pausaActual.indice + 1}/${EJERCICIOS.length} · ${ejercicio.nombre}`;
+  el("pausaDescripcion").textContent = ejercicio.descripcion;
+  pausaActual.restante = ejercicio.segundos;
+  el("pausaReloj").textContent = pausaActual.restante;
+  el("btnSiguiente").textContent = pausaActual.indice === EJERCICIOS.length - 1 ? "Terminar" : "Siguiente";
+  pausaActual.intervalo = setInterval(() => {
+    pausaActual.restante--;
+    el("pausaReloj").textContent = Math.max(pausaActual.restante, 0);
+    if (pausaActual.restante <= 0) {
+      siguienteEjercicio();
+    }
+  }, 1000);
+}
+
+function siguienteEjercicio() {
+  if (pausaActual.indice < EJERCICIOS.length - 1) {
+    pausaActual.indice++;
+    mostrarEjercicio();
+  } else {
+    estado.pausasHechas++;
+    cerrarPausa();
+  }
+}
+
+function cerrarPausa() {
+  clearInterval(pausaActual.intervalo);
+  el("modalPausa").classList.add("oculto");
+  estado.segundosDesdePausa = 0;
+}
+
+function resumenSesion() {
+  const minutos = segundos => Math.round((segundos / 60) * 10) / 10;
+  const problemas = {};
+  for (const clave in PROBLEMAS) {
+    problemas[PROBLEMAS[clave].titulo] = {
+      minutos: minutos(estado.segundosPorProblema[clave] || 0),
+      alertas: estado.alertasPorProblema[clave] || 0
+    };
+  }
+  return {
+    minutosActivos: minutos(estado.segundosActivos),
+    porcentajePosturaCorrecta: porcentajeBien(),
+    distanciaPromedioPantallaCm: estado.segundosActivos ? Math.round(estado.sumaDistancia / estado.segundosActivos) : null,
+    alertasTotales: estado.alertas,
+    pausasActivasCompletadas: estado.pausasHechas,
+    problemas,
+    horaLocal: new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })
+  };
+}
+
+async function consultarCoach() {
+  const salida = el("respuestaCoach");
+  const clave = el("claveIA").value.trim() || localStorage.getItem(CLAVE_STORAGE);
+  if (!clave) {
+    salida.classList.remove("cargando");
+    salida.textContent = "Primero cargá tu API key de Gemini (se consigue gratis en aistudio.google.com).";
+    return;
+  }
+  if (estado.segundosActivos < 30) {
+    salida.classList.remove("cargando");
+    salida.textContent = "Necesito al menos 30 segundos de sesión calibrada para analizar algo.";
+    return;
+  }
+
+  const boton = el("btnCoach");
+  boton.disabled = true;
+  salida.classList.add("cargando");
+  salida.textContent = "El coach está analizando tu sesión...";
+  try {
+    salida.textContent = await pedirAnalisis(clave, resumenSesion());
+  } catch (error) {
+    salida.textContent = error.message;
+  } finally {
+    salida.classList.remove("cargando");
+    boton.disabled = false;
+  }
+}
+
+function guardarClave() {
+  const clave = el("claveIA").value.trim();
+  if (!clave) {
+    return;
+  }
+  localStorage.setItem(CLAVE_STORAGE, clave);
+  el("claveIA").value = "";
+  el("claveIA").placeholder = "API key guardada ✓";
+}
+
+async function pedirPermisoNotificaciones() {
+  if (el("notificaciones").checked && "Notification" in window && Notification.permission === "default") {
+    await Notification.requestPermission();
+  }
+}
+
+if (localStorage.getItem(CLAVE_STORAGE)) {
+  el("claveIA").placeholder = "API key guardada ✓";
+}
+
+el("btnCamara").addEventListener("click", activarCamara);
+el("btnCalibrar").addEventListener("click", calibrar);
+el("btnPausar").addEventListener("click", alternarPausa);
+el("btnSiguiente").addEventListener("click", siguienteEjercicio);
+el("btnSaltar").addEventListener("click", cerrarPausa);
+el("btnCoach").addEventListener("click", consultarCoach);
+el("btnGuardarClave").addEventListener("click", guardarClave);
+el("notificaciones").addEventListener("change", pedirPermisoNotificaciones);
+window.addEventListener("resize", dibujarHistorial);
+setInterval(tic, 1000);

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Erguido · Tu coach de postura</title>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <header class="barra">
+    <div class="marca">
+      <span class="logo">⬆</span>
+      <div>
+        <h1>Erguido</h1>
+        <p>Tu coach de postura con IA. El video nunca sale de tu compu.</p>
+      </div>
+    </div>
+    <div class="acciones">
+      <button id="btnCamara" class="btn primario">Activar cámara</button>
+      <button id="btnCalibrar" class="btn" disabled>Calibrar postura</button>
+      <button id="btnPausar" class="btn" disabled>Pausar</button>
+    </div>
+  </header>
+
+  <main class="grilla">
+    <section class="escena">
+      <div class="video-caja">
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="lienzo"></canvas>
+        <div id="cartel" class="cartel">Activá la cámara para empezar</div>
+        <div id="alerta" class="alerta oculto"></div>
+        <div id="cuentaCalibracion" class="cuenta oculto"></div>
+      </div>
+      <div class="linea-tiempo">
+        <div class="linea-titulo">
+          <span>Últimos 10 minutos</span>
+          <span class="leyenda"><i class="punto bien"></i>Bien <i class="punto mal"></i>A corregir</span>
+        </div>
+        <canvas id="historial" height="40"></canvas>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div id="estado" class="tarjeta estado gris">
+        <span class="etiqueta">Estado</span>
+        <strong id="estadoTexto">Sin calibrar</strong>
+        <p id="estadoDetalle">Sentate derecho y tocá "Calibrar postura".</p>
+      </div>
+
+      <div class="tarjeta">
+        <span class="etiqueta">Sesión</span>
+        <div class="metricas">
+          <div><strong id="puntaje">–</strong><small>Postura correcta</small></div>
+          <div><strong id="tiempo">00:00</strong><small>Tiempo activo</small></div>
+          <div><strong id="alertas">0</strong><small>Correcciones</small></div>
+        </div>
+        <p id="distancia" class="distancia">Distancia a la pantalla: –</p>
+        <ul id="problemas" class="problemas"></ul>
+      </div>
+
+      <div class="tarjeta">
+        <span class="etiqueta">Ajustes</span>
+        <label>Sensibilidad
+          <select id="sensibilidad">
+            <option value="0.7">Baja</option>
+            <option value="1" selected>Media</option>
+            <option value="1.4">Alta</option>
+          </select>
+        </label>
+        <label>Avisar después de
+          <select id="demora">
+            <option value="3">3 segundos</option>
+            <option value="8" selected>8 segundos</option>
+            <option value="20">20 segundos</option>
+          </select>
+        </label>
+        <label>Pausa activa cada
+          <select id="intervaloPausa">
+            <option value="1">1 minuto (demo)</option>
+            <option value="30">30 minutos</option>
+            <option value="45" selected>45 minutos</option>
+            <option value="60">60 minutos</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="sonido" checked> Sonido en las alertas</label>
+        <label class="check"><input type="checkbox" id="notificaciones"> Notificaciones del sistema</label>
+      </div>
+
+      <div class="tarjeta coach">
+        <span class="etiqueta">Coach IA</span>
+        <p class="ayuda">Analiza las estadísticas de tu sesión (nunca imágenes) y te arma una rutina personalizada.</p>
+        <div class="fila-clave">
+          <input type="password" id="claveIA" placeholder="API key de Gemini">
+          <button id="btnGuardarClave" class="btn chico">Guardar</button>
+        </div>
+        <button id="btnCoach" class="btn primario ancho">Pedir análisis al coach</button>
+        <div id="respuestaCoach" class="respuesta"></div>
+      </div>
+    </aside>
+  </main>
+
+  <div id="modalPausa" class="modal oculto">
+    <div class="modal-caja">
+      <h2>Hora de una pausa activa</h2>
+      <p id="pausaEjercicio" class="ejercicio"></p>
+      <p id="pausaDescripcion"></p>
+      <div id="pausaReloj" class="reloj">30</div>
+      <div class="modal-botones">
+        <button id="btnSiguiente" class="btn primario">Siguiente</button>
+        <button id="btnSaltar" class="btn">Saltar pausa</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
