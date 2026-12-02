@@ -124,3 +124,33 @@ export async function leerAnalisis(cantidad) {
   }
   return data || [];
 }
+
+export async function leerPreferencias() {
+  const api = await listo;
+  if (!api || !usuario) {
+    return null;
+  }
+  const { data, error } = await api.from("preferencias").select("datos").eq("user_id", usuario.id).maybeSingle();
+  if (error) {
+    console.warn("No se pudieron leer las preferencias", error);
+    return null;
+  }
+  return data?.datos || null;
+}
+
+export async function guardarPreferencias(datos) {
+  const api = await listo;
+  if (!api || !usuario) {
+    return false;
+  }
+  const { error } = await api.from("preferencias").upsert({
+    user_id: usuario.id,
+    datos,
+    actualizada_en: new Date().toISOString()
+  });
+  if (error) {
+    console.warn("No se pudieron guardar las preferencias", error);
+    return false;
+  }
+  return true;
+}

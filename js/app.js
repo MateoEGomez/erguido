@@ -6,6 +6,7 @@ import {
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 import { PROBLEMAS, calcularMetricas, estimarDistancia, estimarDistanciaCara, suavizar, promediar, evaluar } from "./postura.js";
 import "./panelIA.js";
+import "./preferencias.js";
 import { guardarSesion } from "./datos.js";
 import "./cuenta.js";
 import "./progreso.js";
@@ -16,8 +17,6 @@ const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
 const MODELO_POSE = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 const MODELO_CARA = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 const CADA_CUADROS_CARA = 2;
-const DISTANCIA_STORAGE = "erguido_distancia_minima";
-const TIPO_PAUSA_STORAGE = "erguido_tipo_pausa";
 const MAX_HISTORIAL = 600;
 const PESTANIA_STORAGE = "erguido_pestania";
 
@@ -759,21 +758,8 @@ async function pedirPermisoNotificaciones() {
   }
 }
 
-const tipoPausaGuardado = localStorage.getItem(TIPO_PAUSA_STORAGE);
-if (tipoPausaGuardado) {
-  el("tipoPausa").value = tipoPausaGuardado;
-}
-el("tipoPausa").addEventListener("change", () => {
-  localStorage.setItem(TIPO_PAUSA_STORAGE, el("tipoPausa").value);
-});
 el("btnSinCaminar").addEventListener("click", cambiarASinCaminar);
-
-const distanciaGuardada = localStorage.getItem(DISTANCIA_STORAGE);
-if (distanciaGuardada !== null) {
-  el("distanciaMinima").value = distanciaGuardada;
-}
 el("distanciaMinima").addEventListener("change", () => {
-  localStorage.setItem(DISTANCIA_STORAGE, el("distanciaMinima").value);
   estado.ultimaDistanciaMostrada = 0;
 });
 

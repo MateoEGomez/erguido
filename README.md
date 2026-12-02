@@ -45,10 +45,12 @@ Si Gemini está saturado (503) la app reintenta y cambia de modelo sola.
 
 Cada usuario entra con su email (link mágico, sin contraseña) y la app guarda sus sesiones cada 30 segundos de uso y sus análisis de escritorio. La pestaña "Progreso" muestra la postura correcta de los últimos 7 días comparada con la semana anterior, un gráfico de los últimos 14 días, los problemas más frecuentes, el historial de análisis de escritorio y las últimas sesiones. En la pestaña Cámara, un aviso indica si el progreso se está guardando.
 
+Los ajustes (sensibilidad, avisos, pausas, distancia mínima, sonido, notificaciones y proveedor de IA) se guardan en la tabla `preferencias` y siguen a la persona en cualquier dispositivo. Sin sesión iniciada se guardan en el navegador. La API key de la IA nunca se sube a la base: queda solo en el navegador.
+
 Para conectarlo:
 
 1. Crear un proyecto en [supabase.com](https://supabase.com).
-2. En SQL Editor, pegar y ejecutar [supabase/schema.sql](supabase/schema.sql). Crea las tablas `sesiones` y `analisis_escritorio` con seguridad por fila: cada usuario solo puede ver y modificar sus propios datos.
+2. En SQL Editor, pegar y ejecutar [supabase/schema.sql](supabase/schema.sql). Crea las tablas `sesiones`, `analisis_escritorio` y `preferencias` con seguridad por fila: cada usuario solo puede ver y modificar sus propios datos.
 3. En Authentication → URL Configuration, poner `https://erguido.vercel.app` como Site URL y agregar `http://localhost:3010` en Redirect URLs.
 4. En Project Settings → API, copiar la Project URL y la clave pública (anon / publishable) a [js/config.js](js/config.js).
 
