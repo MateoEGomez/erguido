@@ -306,12 +306,19 @@
         <div class="tarjeta">
           <span class="etiqueta">Pausas y avisos</span>
           <label class="campo">
-            <span>Pausa activa cada<small>Rutina guiada de estiramientos</small></span>
+            <span>Pausa activa cada<small>3 min de movimiento y estiramientos guiados</small></span>
             <select id="intervaloPausa">
               <option value="1">1 minuto (demo)</option>
-              <option value="30">30 minutos</option>
-              <option value="45" selected>45 minutos</option>
+              <option value="30" selected>30 minutos (recomendado)</option>
+              <option value="45">45 minutos</option>
               <option value="60">60 minutos</option>
+            </select>
+          </label>
+          <label class="campo">
+            <span>Tipo de pausa<small>Si no podés caminar, elegí ejercicios sentado</small></span>
+            <select id="tipoPausa">
+              <option value="caminar" selected>Caminar 3 minutos</option>
+              <option value="sentado">Ejercicios sin levantarse</option>
             </select>
           </label>
           <label class="campo interruptor">
@@ -347,12 +354,13 @@
   <div id="modalPausa" class="modal oculto">
     <div class="modal-caja">
       <span class="etiqueta">Pausa activa</span>
-      <h2>Hora de estirarse</h2>
+      <h2 id="pausaTitulo">Hora de moverte</h2>
       <p id="pausaEjercicio" class="ejercicio"></p>
       <p id="pausaDescripcion"></p>
       <div id="pausaReloj" class="reloj">30</div>
       <div class="modal-botones">
         <button id="btnSiguiente" class="btn primario">Siguiente</button>
+        <button id="btnSinCaminar" class="btn oculto">No puedo caminar ahora</button>
         <button id="btnSaltar" class="btn">Saltar pausa</button>
       </div>
     </div>

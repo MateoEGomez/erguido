@@ -17,6 +17,7 @@ const MODELO_POSE = "https://storage.googleapis.com/mediapipe-models/pose_landma
 const MODELO_CARA = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 const CADA_CUADROS_CARA = 2;
 const DISTANCIA_STORAGE = "erguido_distancia_minima";
+const TIPO_PAUSA_STORAGE = "erguido_tipo_pausa";
 const MAX_HISTORIAL = 600;
 const PESTANIA_STORAGE = "erguido_pestania";
 
@@ -29,13 +30,37 @@ const COLORES = {
 };
 const LECTURAS_DISTANCIA = 15;
 
-const EJERCICIOS = [
+const CAMINATA = [
+  { nombre: "Levantate y caminá", descripcion: "Caminá por tu casa u oficina, buscá un vaso de agua o subí una escalera. Te aviso con un sonido cuando sea hora de volver.", segundos: 180, tipo: "caminata" }
+];
+
+const MOVIMIENTO_SENTADO = [
+  { nombre: "Marcha sentado", descripcion: "Sentado derecho, levantá una rodilla y después la otra, como si caminaras. Si podés, sumá el balanceo de los brazos.", segundos: 60, tipo: "movimiento" },
+  { nombre: "Bombeo de tobillos", descripcion: "Con los pies apoyados, subí las puntas y después los talones, alternando a buen ritmo.", segundos: 60, tipo: "movimiento" },
+  { nombre: "Brazos arriba", descripcion: "Subí los brazos estirados por encima de la cabeza y bajalos despacio. Respirá hondo en cada subida.", segundos: 60, tipo: "movimiento" }
+];
+
+const ESTIRAMIENTOS = [
   { nombre: "Rotación de cuello", descripcion: "Girá la cabeza lento hacia un lado y al otro, sin forzar.", segundos: 30 },
   { nombre: "Retracción de mentón", descripcion: "Llevá el mentón hacia atrás como haciendo papada. Sostené 3 segundos y soltá.", segundos: 30 },
   { nombre: "Círculos de hombros", descripcion: "Hacé círculos grandes con los hombros, hacia atrás.", segundos: 30 },
-  { nombre: "Apertura de pecho", descripcion: "Entrelazá las manos detrás de la espalda y abrí el pecho.", segundos: 30 },
-  { nombre: "Descanso visual 20-20-20", descripcion: "Mirá algo a 6 metros de distancia durante 20 segundos.", segundos: 20 }
+  { nombre: "Apertura de pecho", descripcion: "Entrelazá las manos detrás de la espalda y abrí el pecho.", segundos: 30 }
 ];
+
+const TITULOS_PAUSA = {
+  caminata: "Hora de moverte",
+  movimiento: "Movete sin levantarte",
+  estiramiento: "Hora de estirarte"
+};
+
+function armarRutina(tipoPausa) {
+  return [...(tipoPausa === "sentado" ? MOVIMIENTO_SENTADO : CAMINATA), ...ESTIRAMIENTOS];
+}
+
+function formatearReloj(segundos) {
+  const restante = Math.max(segundos, 0);
+  return restante >= 60 ? `${Math.floor(restante / 60)}:${String(restante % 60).padStart(2, "0")}` : String(restante);
+}
 
 const el = id => document.getElementById(id);
 const video = el("video");
@@ -87,7 +112,8 @@ function ajustes() {
     intervaloPausa: parseInt(el("intervaloPausa").value, 10) * 60,
     sonido: el("sonido").checked,
     notificaciones: el("notificaciones").checked,
-    distanciaMinima: parseInt(el("distanciaMinima").value, 10)
+    distanciaMinima: parseInt(el("distanciaMinima").value, 10),
+    tipoPausa: el("tipoPausa").value
   };
 }
 
@@ -629,39 +655,53 @@ function dibujarHistorial() {
   });
 }
 
-let pausaActual = { indice: 0, restante: 0, intervalo: null };
+let pausaActual = { indice: 0, restante: 0, intervalo: null, rutina: armarRutina("caminar") };
 
 function abrirPausa() {
   el("modalPausa").classList.remove("oculto");
+  pausaActual.rutina = armarRutina(ajustes().tipoPausa);
   pausaActual.indice = 0;
   mostrarEjercicio();
   if (ajustes().sonido) {
     sonar();
   }
   if (ajustes().notificaciones && document.hidden && Notification.permission === "granted") {
-    new Notification("Erguido", { body: "Hora de una pausa activa de 2 minutos" });
+    new Notification("Erguido", { body: ajustes().tipoPausa === "sentado" ? "Pausa activa: 3 minutos de movimiento sin levantarte" : "Pausa activa: levantate y caminá 3 minutos" });
   }
 }
 
 function mostrarEjercicio() {
   clearInterval(pausaActual.intervalo);
-  const ejercicio = EJERCICIOS[pausaActual.indice];
-  el("pausaEjercicio").textContent = `${pausaActual.indice + 1}/${EJERCICIOS.length} · ${ejercicio.nombre}`;
+  const rutina = pausaActual.rutina;
+  const ejercicio = rutina[pausaActual.indice];
+  const esCaminata = ejercicio.tipo === "caminata";
+  el("pausaTitulo").textContent = TITULOS_PAUSA[ejercicio.tipo || "estiramiento"];
+  el("pausaEjercicio").textContent = `${pausaActual.indice + 1}/${rutina.length} · ${ejercicio.nombre}`;
+  el("btnSinCaminar").classList.toggle("oculto", !esCaminata);
   el("pausaDescripcion").textContent = ejercicio.descripcion;
   pausaActual.restante = ejercicio.segundos;
-  el("pausaReloj").textContent = pausaActual.restante;
-  el("btnSiguiente").textContent = pausaActual.indice === EJERCICIOS.length - 1 ? "Terminar" : "Siguiente";
+  el("pausaReloj").textContent = formatearReloj(pausaActual.restante);
+  el("btnSiguiente").textContent = esCaminata ? "Ya volví" : pausaActual.indice === rutina.length - 1 ? "Terminar" : "Siguiente";
   pausaActual.intervalo = setInterval(() => {
     pausaActual.restante--;
-    el("pausaReloj").textContent = Math.max(pausaActual.restante, 0);
+    el("pausaReloj").textContent = formatearReloj(pausaActual.restante);
     if (pausaActual.restante <= 0) {
+      if (esCaminata && ajustes().sonido) {
+        sonar();
+      }
       siguienteEjercicio();
     }
   }, 1000);
 }
 
+function cambiarASinCaminar() {
+  pausaActual.rutina = armarRutina("sentado");
+  pausaActual.indice = 0;
+  mostrarEjercicio();
+}
+
 function siguienteEjercicio() {
-  if (pausaActual.indice < EJERCICIOS.length - 1) {
+  if (pausaActual.indice < pausaActual.rutina.length - 1) {
     pausaActual.indice++;
     mostrarEjercicio();
   } else {
@@ -718,6 +758,15 @@ async function pedirPermisoNotificaciones() {
     await Notification.requestPermission();
   }
 }
+
+const tipoPausaGuardado = localStorage.getItem(TIPO_PAUSA_STORAGE);
+if (tipoPausaGuardado) {
+  el("tipoPausa").value = tipoPausaGuardado;
+}
+el("tipoPausa").addEventListener("change", () => {
+  localStorage.setItem(TIPO_PAUSA_STORAGE, el("tipoPausa").value);
+});
+el("btnSinCaminar").addEventListener("click", cambiarASinCaminar);
 
 const distanciaGuardada = localStorage.getItem(DISTANCIA_STORAGE);
 if (distanciaGuardada !== null) {
