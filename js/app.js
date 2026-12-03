@@ -379,6 +379,18 @@ function ocultarSilueta() {
   estado.siluetaVerdeHasta = 0;
 }
 
+function escalaSilueta() {
+  if (estado.problemas.includes("cerca")) {
+    const minima = ajustes().distanciaMinima;
+    return minima > 0 ? Math.min(1, estado.base.distanciaCm / minima) : 1;
+  }
+  return mediana([
+    1,
+    estado.base.distanciaCm / estado.metricas.distanciaCm,
+    estado.metricas.anchoHombros / estado.base.anchoHombros
+  ]);
+}
+
 function mostrarSilueta(puntos) {
   const ahora = performance.now();
   const hombros = ubicarHombros(puntos, lienzo.width, lienzo.height);
@@ -396,9 +408,7 @@ function mostrarSilueta(puntos) {
   if (!estado.siluetaVisible && !corregida) {
     return;
   }
-  const minima = ajustes().distanciaMinima;
-  const escala = minima > 0 ? Math.min(1, estado.base.distanciaCm / minima) : 1;
-  dibujarSilueta(ctx, estado.silueta, estado.anclaSilueta, escala, corregida
+  dibujarSilueta(ctx, estado.silueta, estado.anclaSilueta, escalaSilueta(), corregida
     ? { color: COLORES.bien, relleno: "rgba(52, 211, 153, 0.22)", punteada: false }
     : { color: COLORES.guia, relleno: "rgba(196, 181, 253, 0.12)", punteada: true });
 }
