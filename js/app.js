@@ -102,6 +102,7 @@ const estado = {
   presente: false,
   inicioProblema: null,
   enAlerta: false,
+  alertaNotificada: false,
   segundosActivos: 0,
   segundosBien: 0,
   alertas: 0,
@@ -475,6 +476,9 @@ function actualizarAlertas() {
     if (!estado.enAlerta) {
       entrarEnAlerta();
     }
+    if (!estado.alertaNotificada) {
+      estado.alertaNotificada = notificar(consejo);
+    }
     el("alerta").textContent = consejo;
     mostrarEstado("rojo", "Corregí tu postura", titulos);
   } else {
@@ -484,6 +488,7 @@ function actualizarAlertas() {
 
 function entrarEnAlerta() {
   estado.enAlerta = true;
+  estado.alertaNotificada = false;
   estado.alertas++;
   for (const problema of estado.problemas) {
     estado.alertasPorProblema[problema] = (estado.alertasPorProblema[problema] || 0) + 1;
@@ -493,7 +498,6 @@ function entrarEnAlerta() {
   if (opciones.sonido) {
     sonar();
   }
-  notificar(PROBLEMAS[estado.problemas[0]].consejo);
 }
 
 function salirDeAlerta() {

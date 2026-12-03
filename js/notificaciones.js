@@ -46,9 +46,11 @@ export async function pedirPermisoNotificaciones() {
 }
 
 export function notificar(texto) {
-  if (el("notificaciones").checked && permiso() === "granted" && !document.hasFocus()) {
-    mostrar(texto);
+  if (!el("notificaciones").checked || permiso() !== "granted" || document.hasFocus()) {
+    return false;
   }
+  mostrar(texto);
+  return true;
 }
 
 async function probar() {
