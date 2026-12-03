@@ -312,7 +312,19 @@ function dibujar(puntos) {
   }
 }
 
+function enPausaActiva() {
+  return !el("modalPausa").classList.contains("oculto");
+}
+
 function actualizarAlertas() {
+  // Durante la pausa activa te estás estirando: no hay mala postura ni alertas.
+  if (enPausaActiva()) {
+    estado.inicioProblema = null;
+    salirDeAlerta();
+    mostrarEstado("gris", "Pausa activa", "Estirate tranquilo, no se mide la postura.");
+    return;
+  }
+
   if (estado.problemas.length === 0) {
     estado.inicioProblema = null;
     salirDeAlerta();
@@ -534,7 +546,7 @@ function alternarPausa() {
 }
 
 function tic() {
-  const midiendo = estado.camaraActiva && !estado.pausado && estado.base && !estado.calibrando;
+  const midiendo = estado.camaraActiva && !estado.pausado && estado.base && !estado.calibrando && !enPausaActiva();
   if (!midiendo) {
     return;
   }
