@@ -35,6 +35,8 @@ const COLORES = {
 };
 const LECTURAS_DISTANCIA = 15;
 const VENTANA_HOMBROS = 2000;
+const GIRO_MINIMO = 0.45;
+const GIRO_MAXIMO = 1.1;
 const MUESTRAS_CALIBRACION = 10;
 const ESPERA_CALIBRACION = 6000;
 
@@ -379,16 +381,15 @@ function ocultarSilueta() {
   estado.siluetaVerdeHasta = 0;
 }
 
-function escalaSilueta() {
+function escalasSilueta() {
   if (estado.problemas.includes("cerca")) {
     const minima = ajustes().distanciaMinima;
-    return minima > 0 ? Math.min(1, estado.base.distanciaCm / minima) : 1;
+    const objetivo = minima > 0 ? Math.min(1, estado.base.distanciaCm / minima) : 1;
+    return { escala: objetivo, escalaHombros: objetivo };
   }
-  return mediana([
-    1,
-    estado.base.distanciaCm / estado.metricas.distanciaCm,
-    estado.metricas.anchoHombros / estado.base.anchoHombros
-  ]);
+  const hombros = estado.metricas.anchoHombros / estado.base.anchoHombros;
+  const escala = mediana([1, estado.base.distanciaCm / estado.metricas.distanciaCm, hombros]);
+  return { escala, escalaHombros: Math.min(escala * GIRO_MAXIMO, Math.max(escala * GIRO_MINIMO, hombros)) };
 }
 
 function mostrarSilueta(puntos) {
@@ -408,7 +409,7 @@ function mostrarSilueta(puntos) {
   if (!estado.siluetaVisible && !corregida) {
     return;
   }
-  dibujarSilueta(ctx, estado.silueta, estado.anclaSilueta, escalaSilueta(), corregida
+  dibujarSilueta(ctx, estado.silueta, estado.anclaSilueta, escalasSilueta(), corregida
     ? { color: COLORES.bien, relleno: "rgba(52, 211, 153, 0.22)", punteada: false }
     : { color: COLORES.guia, relleno: "rgba(196, 181, 253, 0.12)", punteada: true });
 }

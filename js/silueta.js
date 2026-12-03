@@ -39,9 +39,11 @@ export function crearSilueta(cuadros, ancho, alto) {
   };
 }
 
-export function dibujarSilueta(ctx, silueta, ancla, escala, { color, relleno, punteada }) {
+export function dibujarSilueta(ctx, silueta, ancla, { escala, escalaHombros }, { color, relleno, punteada }) {
   const ancho = silueta.anchoHombros * escala;
-  const ubicar = (p, dx = 0, dy = 0) => [ancla.x + (p.x + dx) * ancho, ancla.y + (p.y + dy) * ancho];
+  const anchoTorso = silueta.anchoHombros * escalaHombros;
+  const ubicar = p => [ancla.x + p.x * ancho, ancla.y + p.y * ancho];
+  const ubicarHombro = (p, dx, dy) => [ancla.x + p.x * anchoTorso + dx * ancho, ancla.y + (p.y + dy) * ancho];
   const { hombroA, hombroB, cabeza, radio, giro } = silueta;
   const cuello = radio * 0.55;
   const baseCuello = cabeza.y + radio * 1.1;
@@ -59,12 +61,12 @@ export function dibujarSilueta(ctx, silueta, ancla, escala, { color, relleno, pu
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.moveTo(...ubicar(hombroA, -0.2, 0.9));
-  ctx.quadraticCurveTo(...ubicar(hombroA, -0.2, -0.04), ...ubicar(hombroA, 0.06, -0.1));
+  ctx.moveTo(...ubicarHombro(hombroA, -0.2, 0.9));
+  ctx.quadraticCurveTo(...ubicarHombro(hombroA, -0.2, -0.04), ...ubicarHombro(hombroA, 0.06, -0.1));
   ctx.quadraticCurveTo(...ubicar({ x: cabeza.x - cuello, y: hombroA.y - 0.16 }), ...ubicar({ x: cabeza.x - cuello, y: baseCuello }));
   ctx.moveTo(...ubicar({ x: cabeza.x + cuello, y: baseCuello }));
-  ctx.quadraticCurveTo(...ubicar({ x: cabeza.x + cuello, y: hombroB.y - 0.16 }), ...ubicar(hombroB, -0.06, -0.1));
-  ctx.quadraticCurveTo(...ubicar(hombroB, 0.2, -0.04), ...ubicar(hombroB, 0.2, 0.9));
+  ctx.quadraticCurveTo(...ubicar({ x: cabeza.x + cuello, y: hombroB.y - 0.16 }), ...ubicarHombro(hombroB, -0.06, -0.1));
+  ctx.quadraticCurveTo(...ubicarHombro(hombroB, 0.2, -0.04), ...ubicarHombro(hombroB, 0.2, 0.9));
   ctx.stroke();
   ctx.restore();
 }
