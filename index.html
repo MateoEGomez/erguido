@@ -32,6 +32,10 @@
         <svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
         <span>Coach IA</span>
       </button>
+      <button class="pestania" role="tab" data-pestania="progreso" aria-selected="false">
+        <svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>
+        <span>Progreso</span>
+      </button>
       <button class="pestania" role="tab" data-pestania="ajustes" aria-selected="false">
         <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
         <span>Ajustes</span>
@@ -43,6 +47,7 @@
 
     <!-- ============ CÁMARA ============ -->
     <section class="vista vista-camara activa" data-vista="camara" role="tabpanel">
+      <div id="avisoCuenta" class="aviso-cuenta oculto"></div>
       <div class="camara-grilla">
         <div class="video-caja" id="videoCaja" title="Volver a la cámara">
           <video id="video" autoplay playsinline muted></video>
@@ -61,6 +66,7 @@
               <button id="btnPausar" class="btn" disabled>Pausar</button>
             </div>
             <button id="btnFlotante" class="btn ancho" disabled>Ventana flotante</button>
+            <button id="btnTerminar" class="btn ancho" disabled title="Se habilita a los 30 segundos de sesión">Terminar sesión</button>
           </div>
 
           <div id="estado" class="tarjeta estado gris">
@@ -77,35 +83,6 @@
             <canvas id="historial" height="40"></canvas>
           </div>
         </aside>
-      </div>
-
-      <div class="tarjeta progreso">
-        <span class="etiqueta">Mi progreso</span>
-        <p id="progresoSinConfigurar" class="ayuda oculto">El historial todavía no está conectado a la base de datos.</p>
-
-        <div id="progresoLogin" class="oculto">
-          <p class="ayuda">Entrá con tu email para guardar tus sesiones y ver cómo mejora tu postura día a día. Te mandamos un link, sin contraseña.</p>
-          <div class="fila-clave">
-            <input type="email" id="progresoEmail" placeholder="tu@email.com" autocomplete="email">
-            <button id="btnEnviarLink" class="btn primario chico">Enviarme el link</button>
-          </div>
-          <p id="progresoMensaje" class="estado-ia oculto"></p>
-        </div>
-
-        <div id="progresoDatos" class="oculto">
-          <div class="progreso-usuario">
-            <span>Conectado como <strong id="progresoUsuario"></strong></span>
-            <button id="btnCerrarSesion" class="btn chico">Salir</button>
-          </div>
-          <div class="metricas">
-            <div><strong id="progresoPromedio">–</strong><small>Postura correcta (7 días)</small></div>
-            <div><strong id="progresoSesiones">0</strong><small>Sesiones esta semana</small></div>
-            <div><strong id="progresoTiempo">0 min</strong><small>Tiempo esta semana</small></div>
-          </div>
-          <p id="progresoResumen" class="progreso-resumen"></p>
-          <canvas id="graficoProgreso" class="grafico-progreso"></canvas>
-          <p class="ayuda">Postura correcta por día, últimos 14 días. <span id="progresoGuardado"></span></p>
-        </div>
       </div>
     </section>
 
@@ -141,65 +118,6 @@
           <small>Próxima pausa en</small>
           <strong id="proximaPausa">–</strong>
         </div>
-        <p id="distancia" class="distancia">Distancia a la pantalla: –</p>
-        <ul id="problemas" class="problemas"></ul>
-      </div>
-
-      <div class="tarjeta">
-        <span class="etiqueta">Ajustes</span>
-        <label>Sensibilidad
-          <select id="sensibilidad">
-            <option value="0.7">Baja</option>
-            <option value="1" selected>Media</option>
-            <option value="1.4">Alta</option>
-          </select>
-        </label>
-        <label>Avisar después de
-          <select id="demora">
-            <option value="3">3 segundos</option>
-            <option value="8" selected>8 segundos</option>
-            <option value="20">20 segundos</option>
-          </select>
-        </label>
-        <label>Pausa activa cada
-          <select id="intervaloPausa">
-            <option value="1">1 minuto (demo)</option>
-            <option value="30">30 minutos</option>
-            <option value="45" selected>45 minutos</option>
-            <option value="60">60 minutos</option>
-          </select>
-        </label>
-        <label>Distancia mínima
-          <select id="distanciaMinima">
-            <option value="0">Desactivada</option>
-            <option value="30">30 cm</option>
-            <option value="35">35 cm</option>
-            <option value="40">40 cm</option>
-            <option value="45" selected>45 cm (recomendado)</option>
-            <option value="50">50 cm</option>
-          </select>
-        </label>
-        <label class="check"><input type="checkbox" id="sonido" checked> Sonido en las alertas</label>
-        <label class="check"><input type="checkbox" id="notificaciones"> Notificaciones del sistema</label>
-      </div>
-
-      <div class="tarjeta coach">
-        <span class="etiqueta">Coach IA</span>
-        <p class="ayuda">Analiza las estadísticas de tu sesión (nunca imágenes) y te arma una rutina personalizada.</p>
-        <label>Proveedor de IA
-          <select id="proveedorIA">
-            <option value="gemini">Gemini (Google)</option>
-            <option value="claude">Claude (Anthropic) · beta</option>
-          </select>
-        </label>
-        <div class="fila-clave">
-          <input type="password" id="claveIA" placeholder="API key de Gemini">
-          <button id="btnGuardarClave" class="btn chico">Guardar</button>
-        </div>
-        <p id="ayudaIA" class="ayuda"></p>
-        <p id="estadoIA" class="estado-ia">Sin key cargada.</p>
-        <button id="btnCoach" class="btn primario ancho">Pedir análisis al coach</button>
-        <div id="respuestaCoach" class="respuesta"></div>
       </div>
 
       <div class="sesion-grilla">
@@ -218,6 +136,14 @@
         <div class="tarjeta">
           <span class="etiqueta">Problemas detectados</span>
           <ul id="problemas" class="problemas"></ul>
+        </div>
+
+        <div class="tarjeta sentado-tarjeta">
+          <span class="etiqueta">Tiempo sentado hoy</span>
+          <strong id="sentadoHoy" class="sentado-valor">0 min</strong>
+          <div class="sentado-barra"><i id="barraSentado"></i></div>
+          <div class="sentado-marcas"><span>0 h</span><span>4 h</span><span>6 h</span><span>8 h</span></div>
+          <p class="ayuda">Cuenta el tiempo que Erguido te detecta frente a la pantalla y se reinicia cada día. Te avisamos al llegar a 4, 6 y 8 horas.</p>
         </div>
       </div>
     </section>
@@ -259,6 +185,122 @@
       </div>
     </section>
 
+    <!-- ============ PROGRESO ============ -->
+    <section class="vista vista-progreso" data-vista="progreso" role="tabpanel">
+      <div class="encabezado-vista">
+        <h2>Tu progreso</h2>
+        <p>Cómo viene mejorando tu postura, sesión a sesión.</p>
+      </div>
+
+      <div id="vistaCargando" class="tarjeta vista-centrada">
+        <p class="ayuda">Cargando tu progreso...</p>
+      </div>
+
+      <div id="vistaSinConfigurar" class="tarjeta vista-centrada oculto">
+        <span class="etiqueta">Historial no disponible</span>
+        <p class="ayuda">El historial todavía no está conectado a la base de datos.</p>
+      </div>
+
+      <div id="vistaLogin" class="tarjeta vista-centrada oculto">
+        <span class="etiqueta">Seguí tu progreso</span>
+        <p class="ayuda">Entrá con tu email para guardar tus sesiones y ver cómo mejora tu postura día a día. Te mandamos un link, sin contraseña.</p>
+        <div class="fila-clave">
+          <input type="email" id="progresoEmail" placeholder="tu@email.com" autocomplete="email">
+          <button id="btnEnviarLink" class="btn primario">Enviarme el link</button>
+        </div>
+        <p id="progresoMensaje" class="estado-ia oculto"></p>
+      </div>
+
+      <div id="vistaDatos" class="progreso-datos oculto">
+        <div class="progreso-usuario">
+          <span>Conectado como <strong id="progresoUsuario"></strong></span>
+          <button id="btnCerrarSesion" class="btn chico">Salir</button>
+        </div>
+
+        <div class="kpis kpis-progreso">
+          <div class="kpi destacado">
+            <small>Postura correcta · 7 días</small>
+            <strong id="progresoPromedio">–</strong>
+          </div>
+          <div class="kpi">
+            <small>Cambio vs. semana anterior</small>
+            <strong id="progresoCambio">–</strong>
+          </div>
+          <div class="kpi">
+            <small>Sesiones · 7 días</small>
+            <strong id="progresoSesiones">0</strong>
+          </div>
+          <div class="kpi">
+            <small>Tiempo frente a la pantalla</small>
+            <strong id="progresoTiempo">0 min</strong>
+          </div>
+        </div>
+
+        <p id="progresoResumen" class="progreso-resumen"></p>
+
+        <div class="tarjeta objetivo">
+          <div class="objetivo-hoy">
+            <div class="tarjeta-encabezado">
+              <span class="etiqueta">Objetivo de hoy</span>
+              <span id="objetivoMeta" class="objetivo-meta"></span>
+            </div>
+            <strong id="objetivoHoy" class="sentado-valor">–</strong>
+            <div class="objetivo-barra">
+              <div class="sentado-barra"><i id="objetivoBarra"></i></div>
+              <b id="objetivoMarca"></b>
+            </div>
+            <p id="objetivoTexto" class="ayuda"></p>
+          </div>
+          <div class="objetivo-racha">
+            <span class="etiqueta">Racha</span>
+            <strong id="objetivoRacha" class="sentado-valor">0 días</strong>
+            <ul id="objetivoSemana" class="objetivo-semana"></ul>
+            <p class="ayuda">Un día cuenta con 10 minutos de uso o más. Los fines de semana sin uso no cortan la racha.</p>
+          </div>
+        </div>
+
+        <div class="tarjeta">
+          <span class="etiqueta">Postura correcta por día · últimos 14 días</span>
+          <canvas id="graficoProgreso" class="grafico-progreso"></canvas>
+          <p class="leyenda-grafico"><i class="punto bien"></i>75% o más <i class="punto medio"></i>50–74% <i class="punto mal"></i>Menos de 50% <span class="leyenda-meta"><i class="linea-meta"></i>Tu objetivo</span></p>
+        </div>
+
+        <div class="tarjeta">
+          <span class="etiqueta">Tu postura según la hora · 30 días</span>
+          <p id="horariosTexto" class="horarios-texto"></p>
+          <ul id="horariosGrafico" class="horarios-grafico oculto"></ul>
+          <p id="horariosAyuda" class="ayuda oculto">Cada barra es una hora del día. En gris, las horas con menos de 10 minutos de uso.</p>
+        </div>
+
+        <div class="grilla-dos">
+          <div class="tarjeta">
+            <span class="etiqueta">Problemas más frecuentes · 14 días</span>
+            <ul id="listaProblemas" class="lista-problemas"></ul>
+          </div>
+          <div class="tarjeta">
+            <div class="tarjeta-encabezado">
+              <span class="etiqueta">Análisis de escritorio</span>
+              <button id="btnNuevaFoto" class="btn chico primario">Analizar una foto nueva</button>
+            </div>
+            <p class="ayuda">Cada vez que cambies algo de tu puesto, sacale una foto: así ves cómo mejora.</p>
+            <ul id="listaAnalisis" class="lista-analisis"></ul>
+          </div>
+        </div>
+
+        <div class="tarjeta">
+          <span class="etiqueta">Últimas sesiones</span>
+          <div class="tabla-contenedor">
+            <table class="tabla-sesiones">
+              <thead>
+                <tr><th>Fecha</th><th>Duración</th><th>Postura correcta</th><th>Alertas</th><th>Distancia</th></tr>
+              </thead>
+              <tbody id="tablaSesiones"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ============ AJUSTES ============ -->
     <section class="vista vista-ajustes" data-vista="ajustes" role="tabpanel">
       <div class="encabezado-vista">
@@ -296,17 +338,33 @@
               <option value="50">50 cm</option>
             </select>
           </label>
+          <label class="campo">
+            <span>Objetivo diario<small>Postura correcta por día, para tu racha en Progreso</small></span>
+            <select id="objetivo">
+              <option value="60">60%</option>
+              <option value="70" selected>70%</option>
+              <option value="80">80%</option>
+              <option value="90">90%</option>
+            </select>
+          </label>
         </div>
 
         <div class="tarjeta">
           <span class="etiqueta">Pausas y avisos</span>
           <label class="campo">
-            <span>Pausa activa cada<small>Rutina guiada de estiramientos</small></span>
+            <span>Pausa activa cada<small>3 min de movimiento y estiramientos guiados</small></span>
             <select id="intervaloPausa">
               <option value="1">1 minuto (demo)</option>
-              <option value="30">30 minutos</option>
-              <option value="45" selected>45 minutos</option>
+              <option value="30" selected>30 minutos (recomendado)</option>
+              <option value="45">45 minutos</option>
               <option value="60">60 minutos</option>
+            </select>
+          </label>
+          <label class="campo">
+            <span>Tipo de pausa<small>Si no podés caminar, elegí ejercicios sentado</small></span>
+            <select id="tipoPausa">
+              <option value="caminar" selected>Caminar 3 minutos</option>
+              <option value="sentado">Ejercicios sin levantarse</option>
             </select>
           </label>
           <label class="campo interruptor">
@@ -317,29 +375,124 @@
             <span>Notificaciones del sistema<small>Te avisa aunque estés en otra app</small></span>
             <input type="checkbox" id="notificaciones">
           </label>
+          <div id="notificacionesDetalle" class="notificaciones-detalle oculto">
+            <p id="estadoNotificaciones" class="ayuda" aria-live="polite"></p>
+            <button id="btnProbarNotificacion" class="btn chico">Probar</button>
+          </div>
+          <label class="campo interruptor">
+            <span>Avisos por horas sentado<small>Al llegar a 4, 6 y 8 horas en el día</small></span>
+            <input type="checkbox" id="avisosSentado" checked>
+          </label>
+          <div class="campo">
+            <span>Cuestionario inicial<small>Volvé a responderlo si cambió tu forma de trabajar</small></span>
+            <button id="btnCuestionario" class="btn chico">Responder</button>
+          </div>
         </div>
 
         <div class="tarjeta">
           <span class="etiqueta">Coach IA</span>
-          <p class="ayuda">El coach usa Gemini. La API key se consigue gratis en aistudio.google.com y queda guardada solo en este navegador.</p>
+          <label class="campo">
+            <span>Proveedor de IA<small>La key queda guardada solo en este navegador</small></span>
+            <select id="proveedorIA">
+              <option value="gemini">Gemini (Google)</option>
+              <option value="claude">Claude (Anthropic) · beta</option>
+            </select>
+          </label>
           <div class="fila-clave">
             <input type="password" id="claveIA" placeholder="API key de Gemini">
             <button id="btnGuardarClave" class="btn">Guardar</button>
           </div>
+          <p id="ayudaIA" class="ayuda"></p>
+          <p id="estadoIA" class="estado-ia">Sin key cargada.</p>
         </div>
       </div>
     </section>
   </main>
 
+  <div id="modalCuestionario" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="cuestionarioTitulo">
+    <div class="modal-caja cuestionario">
+      <div class="cuestionario-progreso"><i id="cuestionarioBarra"></i></div>
+
+      <div id="cuestionarioPreguntas" class="cuestionario-cuerpo">
+        <span id="cuestionarioPaso" class="etiqueta"></span>
+        <h2 id="cuestionarioTitulo"></h2>
+        <p id="cuestionarioAyuda"></p>
+        <div id="cuestionarioOpciones" class="cuestionario-opciones"></div>
+        <div class="modal-botones">
+          <button id="btnCuestionarioAtras" class="btn oculto">Atrás</button>
+          <button id="btnCuestionarioContinuar" class="btn primario oculto">Continuar</button>
+          <button id="btnCuestionarioSaltar" class="btn">Saltar por ahora</button>
+        </div>
+      </div>
+
+      <div id="cuestionarioResumen" class="cuestionario-cuerpo oculto">
+        <span class="etiqueta">Listo</span>
+        <h2>Configuramos Erguido para vos</h2>
+        <ul id="cuestionarioLista" class="cuestionario-lista"></ul>
+        <p>Podés cambiar todo cuando quieras en Ajustes.</p>
+        <div class="modal-botones">
+          <button id="btnCuestionarioListo" class="btn primario">Empezar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="avisoSentado" class="aviso-sentado oculto" role="alert">
+    <div>
+      <strong id="avisoSentadoTitulo"></strong>
+      <p id="avisoSentadoTexto"></p>
+    </div>
+    <button id="btnAvisoSentado" class="btn chico">Entendido</button>
+  </div>
+
+  <div id="modalResumen" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="resumenTitulo">
+    <div class="modal-caja resumen-sesion">
+      <span class="etiqueta">Sesión terminada</span>
+      <h2 id="resumenTitulo">Así estuvo tu postura</h2>
+      <div id="resumenPuntaje" class="resumen-anillo"></div>
+      <p id="resumenComparacion" class="resumen-comparacion" aria-live="polite"></p>
+      <div class="resumen-datos">
+        <div><strong id="resumenTiempo"></strong><small>Tiempo activo</small></div>
+        <div><strong id="resumenAlertas"></strong><small>Correcciones</small></div>
+        <div><strong id="resumenPausas"></strong><small>Pausas activas</small></div>
+      </div>
+      <div id="resumenObjetivoBloque" class="resumen-bloque oculto">
+        <span class="etiqueta">Objetivo de hoy</span>
+        <p id="resumenObjetivo"></p>
+      </div>
+      <div class="resumen-bloque">
+        <span class="etiqueta">Lo que más apareció</span>
+        <p id="resumenProblema"></p>
+      </div>
+      <div class="resumen-bloque">
+        <span class="etiqueta">Para la próxima</span>
+        <p id="resumenConsejo"></p>
+      </div>
+      <div class="modal-botones">
+        <button id="btnResumenCerrar" class="btn primario">Listo</button>
+        <button id="btnResumenCoach" class="btn">Analizarla con el coach</button>
+      </div>
+    </div>
+  </div>
+
   <div id="modalPausa" class="modal oculto">
     <div class="modal-caja">
       <span class="etiqueta">Pausa activa</span>
-      <h2>Hora de estirarse</h2>
+      <h2 id="pausaTitulo">Hora de moverte</h2>
       <p id="pausaEjercicio" class="ejercicio"></p>
       <p id="pausaDescripcion"></p>
-      <div id="pausaReloj" class="reloj">30</div>
+      <div class="pausa-centro">
+        <canvas id="pausaLienzo" class="pausa-lienzo"></canvas>
+        <div id="pausaReloj" class="reloj">30</div>
+      </div>
+      <div id="pausaControl" class="pausa-control">
+        <div class="pausa-cuenta"><span>Repeticiones</span><strong id="pausaCuenta"></strong></div>
+        <div class="sentado-barra"><i id="pausaAvance"></i></div>
+        <p id="pausaPista" aria-live="polite"></p>
+      </div>
       <div class="modal-botones">
         <button id="btnSiguiente" class="btn primario">Siguiente</button>
+        <button id="btnSinCaminar" class="btn oculto">No puedo caminar ahora</button>
         <button id="btnSaltar" class="btn">Saltar pausa</button>
       </div>
     </div>

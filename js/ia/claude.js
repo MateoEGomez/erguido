@@ -59,7 +59,26 @@ export async function detectarPlan(clave) {
   return { plan: "pago", confirmado: true };
 }
 
-export async function generar(clave, tarea, { sistema, texto, imagen, esquema }) {
+function normalizarMensajes(mensajes) {
+  const resultado = [];
+  for (const mensaje of mensajes) {
+    const rol = mensaje.rol === "usuario" ? "user" : "assistant";
+    if (!resultado.length && rol === "assistant") {
+      continue;
+    }
+    const anterior = resultado[resultado.length - 1];
+    if (anterior && anterior.role === rol) {
+      anterior.content += `
+
+${mensaje.texto}`;
+    } else {
+      resultado.push({ role: rol, content: mensaje.texto });
+    }
+  }
+  return resultado;
+}
+
+export async function generar(clave, tarea, { sistema, texto, mensajes, imagen, esquema }) {
   const api = await obtenerCliente(clave);
   const configuracion = CONFIG_TAREA[tarea];
 
@@ -81,7 +100,7 @@ export async function generar(clave, tarea, { sistema, texto, imagen, esquema })
       model: MODELO,
       max_tokens: configuracion.maxTokens,
       system: sistema,
-      messages: [{ role: "user", content: contenido }],
+      messages: mensajes ? normalizarMensajes(mensajes) : [{ role: "user", content: contenido }],
       output_config: salida
     });
   } catch (error) {

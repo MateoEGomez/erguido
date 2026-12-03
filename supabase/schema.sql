@@ -11,6 +11,8 @@ create table if not exists public.sesiones (
   segundos_por_problema jsonb not null default '{}'::jsonb
 );
 
+alter table public.sesiones add column if not exists por_hora jsonb not null default '{}'::jsonb;
+
 create index if not exists sesiones_usuario_fecha on public.sesiones (user_id, iniciada_en desc);
 
 create table if not exists public.analisis_escritorio (
@@ -50,3 +52,22 @@ create policy "analisis propios: crear" on public.analisis_escritorio
   for insert to authenticated with check ((select auth.uid()) = user_id);
 create policy "analisis propios: borrar" on public.analisis_escritorio
   for delete to authenticated using ((select auth.uid()) = user_id);
+
+create table if not exists public.preferencias (
+  user_id uuid primary key default auth.uid() references auth.users (id) on delete cascade,
+  datos jsonb not null default '{}'::jsonb,
+  actualizada_en timestamptz not null default now()
+);
+
+alter table public.preferencias enable row level security;
+
+drop policy if exists "preferencias propias: ver" on public.preferencias;
+drop policy if exists "preferencias propias: crear" on public.preferencias;
+drop policy if exists "preferencias propias: actualizar" on public.preferencias;
+
+create policy "preferencias propias: ver" on public.preferencias
+  for select to authenticated using ((select auth.uid()) = user_id);
+create policy "preferencias propias: crear" on public.preferencias
+  for insert to authenticated with check ((select auth.uid()) = user_id);
+create policy "preferencias propias: actualizar" on public.preferencias
+  for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);

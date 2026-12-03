@@ -95,12 +95,17 @@ function aEsquemaGemini(esquema) {
   return resultado;
 }
 
-function armarCuerpo({ sistema, texto, imagen, esquema, temperatura }) {
+function armarCuerpo({ sistema, texto, mensajes, imagen, esquema, temperatura }) {
   const partes = [];
   if (imagen) {
     partes.push({ inlineData: { mimeType: imagen.tipo, data: imagen.base64 } });
   }
-  partes.push({ text: texto });
+  if (texto) {
+    partes.push({ text: texto });
+  }
+  const contenidos = mensajes
+    ? mensajes.map(m => ({ role: m.rol === "usuario" ? "user" : "model", parts: [{ text: m.texto }] }))
+    : [{ role: "user", parts: partes }];
 
   const configuracion = { temperature: temperatura };
   if (esquema) {
@@ -109,7 +114,7 @@ function armarCuerpo({ sistema, texto, imagen, esquema, temperatura }) {
   }
   return {
     systemInstruction: { parts: [{ text: sistema }] },
-    contents: [{ role: "user", parts: partes }],
+    contents: contenidos,
     generationConfig: configuracion
   };
 }

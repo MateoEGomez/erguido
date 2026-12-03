@@ -1,7 +1,6 @@
-import { pedirAnalisis, conversar, analizarEscritorio } from "./coach.js";
+import { pedirAnalisis, conversar, analizarEscritorio, proveedorActual, datosProveedor, PROVEEDORES } from "./coach.js";
 import { prepararImagen, construirResultado, resumirResultado } from "./escritorio.js";
-
-const CLAVE_STORAGE = "erguido_clave_ia";
+import { guardarEscritorio } from "./datos.js";
 const SEGUNDOS_MINIMOS_ANALISIS = 30;
 
 const el = id => document.getElementById(id);
@@ -23,7 +22,7 @@ export function iniciarChat(app) {
   let ocupado = false;
 
   function clave() {
-    return el("claveIA").value.trim() || localStorage.getItem(CLAVE_STORAGE);
+    return datosProveedor(proveedorActual()).clave;
   }
 
   function bajar() {
@@ -80,7 +79,8 @@ export function iniciarChat(app) {
   }
 
   function pedirClave() {
-    errorConAccion("Para charlar necesito tu API key de Gemini. Se consigue gratis en aistudio.google.com.", "Ir a Ajustes", "ajustes");
+    const proveedor = PROVEEDORES[proveedorActual()];
+    errorConAccion(`Para charlar necesito tu API key de ${proveedor.nombre}. Cargala y guardala en Ajustes.`, "Ir a Ajustes", "ajustes");
   }
 
   function bloquear(valor) {
@@ -101,7 +101,7 @@ export function iniciarChat(app) {
     bloquear(true);
     const indicador = escribiendo();
     try {
-      await tarea(k, indicador);
+      await tarea(indicador);
     } catch (error) {
       indicador.quitar();
       // El turno del usuario que falló se descarta para no romper la alternancia usuario/coach.
@@ -126,8 +126,8 @@ export function iniciarChat(app) {
       return;
     }
     historial.push({ rol: "usuario", texto });
-    ejecutar(texto, async (k, indicador) => {
-      const respuesta = await conversar(k, historial, app.resumen(), indicador.avisar);
+    ejecutar(texto, async indicador => {
+      const respuesta = await conversar(historial, app.resumen(), indicador.avisar);
       indicador.quitar();
       historial.push({ rol: "coach", texto: respuesta });
       agregar("coach", respuesta);
@@ -149,9 +149,9 @@ export function iniciarChat(app) {
       return;
     }
     historial.push({ rol: "usuario", texto: pedido });
-    ejecutar(pedido, async (k, indicador) => {
+    ejecutar(pedido, async indicador => {
       indicador.avisar("Analizando tu sesión");
-      const respuesta = await pedirAnalisis(k, app.resumen(), indicador.avisar);
+      const respuesta = await pedirAnalisis(app.resumen(), indicador.avisar);
       indicador.quitar();
       historial.push({ rol: "coach", texto: respuesta });
       agregar("coach", respuesta);
@@ -185,10 +185,13 @@ export function iniciarChat(app) {
     }
     const pedido = "Te mandé una foto de mi escritorio para que la analices.";
     historial.push({ rol: "usuario", texto: pedido });
-    ejecutar(pedido, async (k, indicador) => {
+    ejecutar(pedido, async indicador => {
       indicador.avisar("Analizando tu escritorio");
-      const datos = await analizarEscritorio(k, imagen.base64, imagen.tipo, indicador.avisar);
+      const datos = await analizarEscritorio(imagen, indicador.avisar);
       indicador.quitar();
+      if (datos.esValida) {
+        guardarEscritorio(datos.puntaje, datos.resumen);
+      }
       historial.push({ rol: "coach", texto: resumirResultado(datos) });
       agregar("coach", construirResultado(datos));
     });
