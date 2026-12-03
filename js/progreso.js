@@ -2,6 +2,7 @@ import { alCambiarUsuario, enviarLink, cerrarSesion, leerSesiones, leerAnalisis 
 import { PROBLEMAS } from "./postura.js";
 import { DIAS_RACHA, claveDia, metaDiaria, calcularObjetivo, describirHoy, textoRacha } from "./objetivo.js";
 import { DIAS_PATRON, analizarHorarios } from "./horarios.js";
+import { compararEscritorio } from "./comparacion.js";
 
 const DIAS_GRAFICO = 14;
 const DIA_MS = 86400000;
@@ -244,6 +245,43 @@ function mostrarProblemas(sesiones) {
   }
 }
 
+function encabezarAnalisis(destino, titulo, analisis) {
+  const fecha = new Date(analisis.creado_en).toLocaleDateString("es-AR", { day: "numeric", month: "short" });
+  destino.textContent = titulo;
+  destino.appendChild(crear("small", "", `${fecha} · ${analisis.puntaje}/100`));
+}
+
+function mostrarComparacion(analisis) {
+  el("comparacionEscritorio").classList.toggle("oculto", !analisis.length);
+  const { antes, ahora, filas, texto } = compararEscritorio(analisis);
+  el("comparacionTexto").textContent = texto;
+  el("comparacionTabla").classList.toggle("oculto", !filas.length);
+  const cuerpo = el("comparacionFilas");
+  cuerpo.innerHTML = "";
+  if (!filas.length) {
+    return;
+  }
+  encabezarAnalisis(el("comparacionAntes"), "Antes", antes);
+  encabezarAnalisis(el("comparacionAhora"), "Ahora", ahora);
+  for (const fila of filas) {
+    const renglon = crear("tr");
+    renglon.appendChild(crear("td", "", fila.elemento));
+    for (const estado of [fila.antes, fila.ahora]) {
+      const celda = crear("td");
+      celda.appendChild(crear("span", `insignia ${estado.replace(/\s/g, "-")}`, estado));
+      renglon.appendChild(celda);
+    }
+    if (fila.cambio) {
+      const flecha = crear("span", `cambio ${fila.cambio > 0 ? "sube" : "baja"}`, fila.cambio > 0 ? "▲" : "▼");
+      flecha.title = fila.cambio > 0 ? "Mejoró" : "Empeoró";
+      flecha.setAttribute("role", "img");
+      flecha.setAttribute("aria-label", flecha.title);
+      renglon.lastElementChild.appendChild(flecha);
+    }
+    cuerpo.appendChild(renglon);
+  }
+}
+
 function mostrarAnalisis(analisis) {
   const lista = el("listaAnalisis");
   lista.innerHTML = "";
@@ -343,6 +381,7 @@ async function cargar() {
   ultimosDias = agruparPorDia(sesiones);
   dibujarGrafico(ultimosDias);
   mostrarProblemas(sesiones);
+  mostrarComparacion(analisis);
   mostrarAnalisis(analisis);
   mostrarTabla(sesiones);
 }

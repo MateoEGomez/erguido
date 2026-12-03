@@ -23,6 +23,8 @@ create table if not exists public.analisis_escritorio (
   resumen text not null default ''
 );
 
+alter table public.analisis_escritorio add column if not exists elementos jsonb not null default '{}'::jsonb;
+
 create index if not exists analisis_usuario_fecha on public.analisis_escritorio (user_id, creado_en desc);
 
 alter table public.sesiones enable row level security;

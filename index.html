@@ -282,7 +282,16 @@
               <span class="etiqueta">Análisis de escritorio</span>
               <button id="btnNuevaFoto" class="btn chico primario">Analizar una foto nueva</button>
             </div>
-            <p class="ayuda">Cada vez que cambies algo de tu puesto, sacale una foto: así ves cómo mejora.</p>
+            <p class="ayuda">Cada vez que cambies algo de tu puesto, sacale una foto desde el mismo lugar: así ves cómo mejora.</p>
+            <div id="comparacionEscritorio" class="comparacion oculto">
+              <p id="comparacionTexto" class="comparacion-texto"></p>
+              <table id="comparacionTabla" class="tabla-sesiones tabla-comparacion">
+                <thead>
+                  <tr><th>Elemento</th><th id="comparacionAntes"></th><th id="comparacionAhora"></th></tr>
+                </thead>
+                <tbody id="comparacionFilas"></tbody>
+              </table>
+            </div>
             <ul id="listaAnalisis" class="lista-analisis"></ul>
           </div>
         </div>

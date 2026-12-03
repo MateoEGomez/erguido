@@ -1877,6 +1877,36 @@ input[type="email"]::placeholder {
   font-weight: 600;
 }
 
+.comparacion {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.comparacion-texto {
+  margin: 0;
+  font-weight: 600;
+}
+
+.tabla-comparacion th small {
+  display: block;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.tabla-comparacion .insignia {
+  white-space: nowrap;
+}
+
+.cambio {
+  margin-left: 6px;
+  font-size: 0.75rem;
+}
+
+.cambio.sube { color: var(--verde); }
+.cambio.baja { color: var(--rojo); }
+
 .tabla-contenedor {
   overflow-x: auto;
 }

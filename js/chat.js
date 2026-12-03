@@ -1,6 +1,7 @@
 import { pedirAnalisis, conversar, analizarEscritorio, proveedorActual, datosProveedor, PROVEEDORES } from "./coach.js";
 import { prepararImagen, construirResultado, resumirResultado } from "./escritorio.js";
 import { guardarEscritorio } from "./datos.js";
+import { estadosPorElemento } from "./comparacion.js";
 const SEGUNDOS_MINIMOS_ANALISIS = 30;
 
 const el = id => document.getElementById(id);
@@ -190,7 +191,7 @@ export function iniciarChat(app) {
       const datos = await analizarEscritorio(imagen, indicador.avisar);
       indicador.quitar();
       if (datos.esValida) {
-        guardarEscritorio(datos.puntaje, datos.resumen);
+        guardarEscritorio(datos.puntaje, datos.resumen, estadosPorElemento(datos.elementos));
       }
       historial.push({ rol: "coach", texto: resumirResultado(datos) });
       agregar("coach", construirResultado(datos));

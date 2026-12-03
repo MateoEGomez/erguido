@@ -20,6 +20,7 @@ App web que usa la cámara para detectar malas posturas frente a la computadora 
 - Ventana flotante (Chrome y Edge de escritorio): una mini ventana siempre visible con la cámara, el estado y las alertas mientras trabajás en otras apps.
 - Coach IA (Gemini): analiza las estadísticas de la sesión y arma una rutina personalizada.
 - Análisis de escritorio: subís una foto de tu puesto de trabajo y la IA evalúa monitor, silla, teclado, luz y postura, con los cambios ordenados por impacto.
+- Antes y después del escritorio (con cuenta): guarda cómo estaba cada elemento (no la foto) y Progreso compara los dos últimos análisis: qué mejoró, qué empeoró y qué conviene cambiar ahora.
 
 ## Privacidad
 

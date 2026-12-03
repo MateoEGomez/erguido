@@ -89,12 +89,12 @@ export async function guardarSesion(datos, { esperar = false } = {}) {
   return true;
 }
 
-export async function guardarEscritorio(puntaje, resumen) {
+export async function guardarEscritorio(puntaje, resumen, elementos) {
   const api = await listo;
   if (!api || !usuario) {
     return false;
   }
-  const { error } = await api.from("analisis_escritorio").insert({ user_id: usuario.id, puntaje, resumen });
+  const { error } = await api.from("analisis_escritorio").insert({ user_id: usuario.id, puntaje, resumen, elementos });
   if (error) {
     console.warn("No se pudo guardar el análisis", error);
     return false;
@@ -119,7 +119,7 @@ export async function leerAnalisis(cantidad) {
   const api = await listo;
   const { data, error } = await api
     .from("analisis_escritorio")
-    .select("creado_en, puntaje, resumen")
+    .select("creado_en, puntaje, resumen, elementos")
     .order("creado_en", { ascending: false })
     .limit(cantidad);
   if (error) {
