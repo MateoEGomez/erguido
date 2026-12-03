@@ -64,6 +64,9 @@ const MANO_PARA_REANUDAR = 1000;
 const MINIMO_PARA_TERMINAR = 30;
 const ESPERA_SILUETA = 1000;
 const ESPERA_COMPLETADO = 1800;
+const ESPERA_TRAS_PAUSA = 10000;
+const TONOS_PAUSA = [523, 392];
+const TONOS_COMPLETADO = [880, 1175, 1568];
 const DURACION_SILUETA_VERDE = 1500;
 const MENSAJES_PAUSA = {
   ausencia: {
@@ -111,6 +114,7 @@ const estado = {
   ultimaSesion: null,
   segundosDesdePausa: 0,
   pausasHechas: 0,
+  medirDesde: 0,
   sumaDistancia: 0,
   lecturasHombros: [],
   lecturasDistancia: [],
@@ -359,9 +363,18 @@ function procesar(resultado) {
     return;
   }
 
+  if (acomodandose()) {
+    mostrarEstado("gris", "Volvé a acomodarte", "En unos segundos seguimos midiendo tu postura.");
+    return;
+  }
+
   estado.problemas = evaluar(estado.metricas, estado.base, ajustes().sensibilidad, ajustes().distanciaMinima, estado.problemas);
   actualizarAlertas();
   mostrarSilueta(puntos);
+}
+
+function acomodandose() {
+  return performance.now() < estado.medirDesde;
 }
 
 function ocultarSilueta() {
@@ -815,7 +828,7 @@ function sumarEnHora() {
 }
 
 function tic() {
-  const midiendo = estado.camaraActiva && !estado.pausado && !estado.pausaAutomatica && estado.base && !estado.calibrando && !enPausaActiva() && !pausaActivaAbierta();
+  const midiendo = estado.camaraActiva && !estado.pausado && !estado.pausaAutomatica && estado.base && !estado.calibrando && !enPausaActiva() && !pausaActivaAbierta() && !acomodandose();
   if (!midiendo) {
     return;
   }
@@ -926,11 +939,12 @@ function abrirPausa() {
   estado.inicioProblema = null;
   ocultarSilueta();
   salirDeAlerta();
+  mostrarEstado("gris", "Pausa activa", "Estirate tranquilo, no se mide la postura.");
   pausaActual.rutina = armarRutina(ajustes().tipoPausa);
   pausaActual.indice = 0;
   mostrarEjercicio();
   if (ajustes().sonido) {
-    sonar();
+    sonar(TONOS_PAUSA);
   }
   notificar(ajustes().tipoPausa === "sentado" ? "Pausa activa: 3 minutos de movimiento sin levantarte" : "Pausa activa: levantate y caminá 3 minutos");
 }
@@ -964,7 +978,7 @@ function mostrarEjercicio() {
     el("pausaReloj").textContent = formatearReloj(pausaActual.restante);
     if (pausaActual.restante <= 0) {
       if (esCaminata && ajustes().sonido) {
-        sonar();
+        sonar(TONOS_PAUSA);
       }
       siguienteEjercicio();
     }
@@ -1006,7 +1020,7 @@ function controlarEjercicio(puntos, metricas) {
   mostrarRepeticiones(meta, "✓ ¡Muy bien, completado!");
   el("pausaControl").classList.add("completo");
   if (ajustes().sonido) {
-    sonar([660, 880]);
+    sonar(TONOS_COMPLETADO);
   }
   pausaActual.avance = setTimeout(siguienteEjercicio, ESPERA_COMPLETADO);
 }
@@ -1032,6 +1046,7 @@ function cerrarPausa() {
   pausaActual.contador = null;
   el("modalPausa").classList.add("oculto");
   estado.segundosDesdePausa = 0;
+  estado.medirDesde = performance.now() + ESPERA_TRAS_PAUSA;
   estado.metricas = null;
   estado.lecturasHombros = [];
   estado.presente = false;
