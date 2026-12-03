@@ -140,7 +140,6 @@ export function calcularMetricas(puntos, ancho, alto) {
     anchoHombros,
     cuello: (centroHombros.y - centroOrejas.y) / anchoHombros,
     nariz: (centroHombros.y - nariz.y) / anchoHombros,
-    giro: (nariz.x - centroOrejas.x) / anchoHombros,
     incHombros: inclinacion(hombroIzq, hombroDer),
     hombrosEnCuadro: dentroDelCuadro(puntos[HOMBRO_IZQ]) && dentroDelCuadro(puntos[HOMBRO_DER]) ? 1 : 0,
     incCabeza: inclinacion(orejaIzq, orejaDer)
