@@ -16,6 +16,7 @@ import "./progreso.js";
 import { notificar, pedirPermisoNotificaciones } from "./notificaciones.js";
 import { mostrarResumen } from "./resumen.js";
 import { soportaFlotante, abrirFlotante } from "./flotante.js";
+import { armarRutina, crearContador } from "./ejercicios.js";
 import { iniciarChat } from "./chat.js";
 
 const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
@@ -40,32 +41,11 @@ const GIRO_MAXIMO = 1.1;
 const MUESTRAS_CALIBRACION = 10;
 const ESPERA_CALIBRACION = 6000;
 
-const CAMINATA = [
-  { nombre: "Levantate y caminá", descripcion: "Caminá por tu casa u oficina, buscá un vaso de agua o subí una escalera. Te aviso con un sonido cuando sea hora de volver.", segundos: 180, tipo: "caminata" }
-];
-
-const MOVIMIENTO_SENTADO = [
-  { nombre: "Marcha sentado", descripcion: "Sentado derecho, levantá una rodilla y después la otra, como si caminaras. Si podés, sumá el balanceo de los brazos.", segundos: 60, tipo: "movimiento" },
-  { nombre: "Bombeo de tobillos", descripcion: "Con los pies apoyados, subí las puntas y después los talones, alternando a buen ritmo.", segundos: 60, tipo: "movimiento" },
-  { nombre: "Brazos arriba", descripcion: "Subí los brazos estirados por encima de la cabeza y bajalos despacio. Respirá hondo en cada subida.", segundos: 60, tipo: "movimiento" }
-];
-
-const ESTIRAMIENTOS = [
-  { nombre: "Rotación de cuello", descripcion: "Girá la cabeza lento hacia un lado y al otro, sin forzar.", segundos: 30 },
-  { nombre: "Retracción de mentón", descripcion: "Llevá el mentón hacia atrás como haciendo papada. Sostené 3 segundos y soltá.", segundos: 30 },
-  { nombre: "Círculos de hombros", descripcion: "Hacé círculos grandes con los hombros, hacia atrás.", segundos: 30 },
-  { nombre: "Apertura de pecho", descripcion: "Entrelazá las manos detrás de la espalda y abrí el pecho.", segundos: 30 }
-];
-
 const TITULOS_PAUSA = {
   caminata: "Hora de moverte",
   movimiento: "Movete sin levantarte",
   estiramiento: "Hora de estirarte"
 };
-
-function armarRutina(tipoPausa) {
-  return [...(tipoPausa === "sentado" ? MOVIMIENTO_SENTADO : CAMINATA), ...ESTIRAMIENTOS];
-}
 
 function formatearReloj(segundos) {
   const restante = Math.max(segundos, 0);
@@ -83,6 +63,7 @@ const AUSENCIA_PARA_PAUSAR = 30000;
 const MANO_PARA_REANUDAR = 1000;
 const MINIMO_PARA_TERMINAR = 30;
 const ESPERA_SILUETA = 1000;
+const ESPERA_COMPLETADO = 1800;
 const DURACION_SILUETA_VERDE = 1500;
 const MENSAJES_PAUSA = {
   ausencia: {
@@ -326,6 +307,15 @@ function procesar(resultado) {
     return;
   }
 
+  if (pausaActivaAbierta()) {
+    estado.ausenteDesde = null;
+    if (nuevas) {
+      dibujar(puntos);
+    }
+    controlarEjercicio(puntos, nuevas);
+    return;
+  }
+
   if (!nuevas) {
     estado.presente = false;
     estado.metricas = null;
@@ -338,8 +328,7 @@ function procesar(resultado) {
       return;
     }
     estado.ausenteDesde = estado.ausenteDesde || performance.now();
-    const pausaActivaAbierta = !el("modalPausa").classList.contains("oculto");
-    if (estado.base && !pausaActivaAbierta && performance.now() - estado.ausenteDesde >= AUSENCIA_PARA_PAUSAR) {
+    if (estado.base && performance.now() - estado.ausenteDesde >= AUSENCIA_PARA_PAUSAR) {
       entrarPausa("ausencia");
       return;
     }
@@ -490,15 +479,16 @@ function salirDeAlerta() {
   el("alerta").classList.add("oculto");
 }
 
-function sonar() {
+function sonar(tonos = [660, 660]) {
   if (!estado.audio) {
     estado.audio = new AudioContext();
   }
   const audio = estado.audio;
-  [0, 0.22].forEach(retraso => {
+  tonos.forEach((frecuencia, indice) => {
+    const retraso = indice * 0.22;
     const oscilador = audio.createOscillator();
     const volumen = audio.createGain();
-    oscilador.frequency.value = 660;
+    oscilador.frequency.value = frecuencia;
     volumen.gain.setValueAtTime(0.15, audio.currentTime + retraso);
     volumen.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + retraso + 0.18);
     oscilador.connect(volumen).connect(audio.destination);
@@ -574,7 +564,7 @@ function actualizarFlotante() {
     return;
   }
   const alerta = !el("alerta").classList.contains("oculto");
-  const enPausaActiva = !el("modalPausa").classList.contains("oculto");
+  const enPausaActiva = pausaActivaAbierta();
   const color = ["verde", "amarillo", "rojo"].find(c => el("estado").classList.contains(c)) || "gris";
   const distancia = el("distancia").textContent.match(/~\d+ cm/);
 
@@ -813,7 +803,7 @@ function sumarEnHora() {
 }
 
 function tic() {
-  const midiendo = estado.camaraActiva && !estado.pausaAutomatica && estado.base && !estado.calibrando;
+  const midiendo = estado.camaraActiva && !estado.pausaAutomatica && estado.base && !estado.calibrando && !pausaActivaAbierta();
   if (!midiendo) {
     return;
   }
@@ -847,7 +837,7 @@ function tic() {
     guardarSesion(datosSesion());
   }
 
-  if (estado.segundosDesdePausa >= ajustes().intervaloPausa && el("modalPausa").classList.contains("oculto")) {
+  if (estado.segundosDesdePausa >= ajustes().intervaloPausa) {
     abrirPausa();
   }
 }
@@ -910,10 +900,20 @@ function dibujarHistorial() {
   });
 }
 
-let pausaActual = { indice: 0, restante: 0, intervalo: null, rutina: armarRutina("caminar") };
+const pausaLienzo = el("pausaLienzo");
+const pausaCtx = pausaLienzo.getContext("2d");
+let pausaActual = { indice: 0, restante: 0, intervalo: null, avance: null, contador: null, completado: false, rutina: armarRutina("caminar") };
+
+function pausaActivaAbierta() {
+  return !el("modalPausa").classList.contains("oculto");
+}
 
 function abrirPausa() {
   el("modalPausa").classList.remove("oculto");
+  estado.problemas = [];
+  estado.inicioProblema = null;
+  ocultarSilueta();
+  salirDeAlerta();
   pausaActual.rutina = armarRutina(ajustes().tipoPausa);
   pausaActual.indice = 0;
   mostrarEjercicio();
@@ -923,8 +923,13 @@ function abrirPausa() {
   notificar(ajustes().tipoPausa === "sentado" ? "Pausa activa: 3 minutos de movimiento sin levantarte" : "Pausa activa: levantate y caminá 3 minutos");
 }
 
-function mostrarEjercicio() {
+function detenerEjercicio() {
   clearInterval(pausaActual.intervalo);
+  clearTimeout(pausaActual.avance);
+}
+
+function mostrarEjercicio() {
+  detenerEjercicio();
   const rutina = pausaActual.rutina;
   const ejercicio = rutina[pausaActual.indice];
   const esCaminata = ejercicio.tipo === "caminata";
@@ -932,6 +937,13 @@ function mostrarEjercicio() {
   el("pausaEjercicio").textContent = `${pausaActual.indice + 1}/${rutina.length} · ${ejercicio.nombre}`;
   el("btnSinCaminar").classList.toggle("oculto", !esCaminata);
   el("pausaDescripcion").textContent = ejercicio.descripcion;
+  pausaActual.contador = crearContador(ejercicio, estado.base);
+  pausaActual.completado = false;
+  el("modalPausa").classList.toggle("con-camara", Boolean(pausaActual.contador));
+  el("pausaControl").classList.remove("completo");
+  if (pausaActual.contador) {
+    mostrarRepeticiones(0, "Ubicate frente a la cámara");
+  }
   pausaActual.restante = ejercicio.segundos;
   el("pausaReloj").textContent = formatearReloj(pausaActual.restante);
   el("btnSiguiente").textContent = esCaminata ? "Ya volví" : pausaActual.indice === rutina.length - 1 ? "Terminar" : "Siguiente";
@@ -945,6 +957,46 @@ function mostrarEjercicio() {
       siguienteEjercicio();
     }
   }, 1000);
+}
+
+function mostrarRepeticiones(repeticiones, pista) {
+  const { meta } = pausaActual.rutina[pausaActual.indice];
+  el("pausaCuenta").textContent = `${repeticiones} de ${meta}`;
+  el("pausaAvance").style.width = `${(repeticiones / meta) * 100}%`;
+  if (el("pausaPista").textContent !== pista) {
+    el("pausaPista").textContent = pista;
+  }
+}
+
+function controlarEjercicio(puntos, metricas) {
+  if (!pausaActual.contador) {
+    return;
+  }
+  pausaLienzo.width = lienzo.width;
+  pausaLienzo.height = lienzo.height;
+  pausaCtx.drawImage(video, 0, 0, pausaLienzo.width, pausaLienzo.height);
+  pausaCtx.drawImage(lienzo, 0, 0);
+  if (pausaActual.completado) {
+    return;
+  }
+  if (!metricas) {
+    el("pausaPista").textContent = "No te veo bien: ubicate de frente, con los hombros a la vista";
+    return;
+  }
+  const { meta } = pausaActual.rutina[pausaActual.indice];
+  const { repeticiones, pista } = pausaActual.contador({ puntos, metricas, ancho: lienzo.width, alto: lienzo.height });
+  if (repeticiones < meta) {
+    mostrarRepeticiones(repeticiones, pista);
+    return;
+  }
+  detenerEjercicio();
+  pausaActual.completado = true;
+  mostrarRepeticiones(meta, "✓ ¡Muy bien, completado!");
+  el("pausaControl").classList.add("completo");
+  if (ajustes().sonido) {
+    sonar([660, 880]);
+  }
+  pausaActual.avance = setTimeout(siguienteEjercicio, ESPERA_COMPLETADO);
 }
 
 function cambiarASinCaminar() {
@@ -964,9 +1016,14 @@ function siguienteEjercicio() {
 }
 
 function cerrarPausa() {
-  clearInterval(pausaActual.intervalo);
+  detenerEjercicio();
+  pausaActual.contador = null;
   el("modalPausa").classList.add("oculto");
   estado.segundosDesdePausa = 0;
+  estado.metricas = null;
+  estado.lecturasHombros = [];
+  estado.presente = false;
+  actualizarPanel();
 }
 
 function datosSesion() {
